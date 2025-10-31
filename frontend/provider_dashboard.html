@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Provider Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h2 id="welcome-message">Welcome!</h2>
+        <button id="logout-btn">Logout</button>
+    </header>
+
+    <main id="provider-dashboard-page" class="container">
+        <h1>Provider Dashboard</h1>
+        
+        <div class="dashboard-grid-container">
+            <div class="dashboard-card">
+                <h3>Create a New Service</h3>
+                <form id="create-service-form">
+                    <div class="form-group">
+                        <label for="service_name">Service Name:</label>
+                        <input type="text" id="service_name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="description">Description:</label>
+                        <textarea id="description" rows="3"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="price">Price ($):</label>
+                        <input type="number" id="price" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="category">Category:</label>
+                        <select id="category" required>
+                            <option value="">-- Select Category --</option>
+                            <option value="cat1">Category 1</option>
+                            <option value="cat2">Category 2</option>
+                            <option value="cat3">Category 3</option>
+                            <option value="cat4">Category 4</option>
+                            <option value="cat5">Category 5</option>
+                        </select>
+                    </div>
+                    <button type="submit">Create Service</button>
+                    <p id="service-message"></p>
+                </form>
+            </div>
+
+            <div class="dashboard-card">
+                <h3>My Services</h3>
+                <div id="my-services-list">
+                    </div>
+            </div>
+        </div>
+    </main>
+    
+    <script src="app.js"></script>
+</body>
+</html>

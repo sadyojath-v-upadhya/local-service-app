@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h2 id="welcome-message">Welcome!</h2>
+        <button id="logout-btn">Logout</button>
+    </header>
+
+    <main id="admin-dashboard-page" class="container">
+        <h1>Admin Panel</h1>
+        
+        <div class="dashboard-grid-container">
+            <div class="dashboard-card">
+                <h3>Manage All Users</h3>
+                <div id="admin-users-list">
+                    </div>
+            </div>
+
+            <div class="dashboard-card">
+                <h3>Manage All Bookings</h3>
+                <div id="admin-bookings-list">
+                    </div>
+            </div>
+        </div>
+    </main>
+    
+    <script src="app.js"></script>
+</body>
+</html>
