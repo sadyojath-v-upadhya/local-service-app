@@ -301,6 +301,154 @@ app.get('/api/admin/all-bookings', adminAuth, async (req, res) => {
         res.status(500).json({ error: 'Server error' });
     }
 });
+// --- ADD THIS TO YOUR backend/server.js ---
+
+// Make sure you have imported your auth middleware at the top
+const auth = require('./middleware/auth');
+
+// ... (your other app.get, app.post routes) ...
+
+// DELETE a service (for providers)
+// DELETE a service (for providers) - ASYNC/AWAIT VERSION
+app.delete('/api/services/:id', auth, async (req, res) => { // Added 'async'
+    try { // Added 'try'
+        const serviceId = req.params.id;
+        const providerId = req.user.userId; // Get provider ID from auth token
+
+        const sql = 'DELETE FROM services WHERE id = ? AND provider_id = ?';
+        
+        // Use 'await' and get the result
+        const [result] = await db.query(sql, [serviceId, providerId]); // Used 'await'
+
+        if (result.affectedRows === 0) {
+            // This means no service was found, or the provider didn't own it
+            return res.status(404).json({ error: 'Service not found or you are not authorized to delete it.' });
+        }
+
+        // Success! Send a JSON confirmation
+        res.json({ message: 'Service deleted successfully' });
+
+    } catch (err) { // Added 'catch'
+        console.error('Error deleting service:', err);
+        // Send a JSON error
+        return res.status(500).json({ error: 'Database error' });
+    }
+});
+// --- ADD THIS TO backend/server.js ---
+
+// UPDATE a service (Providers Only)
+// This responds to a PUT request
+app.put('/api/services/:id', auth, async (req, res) => {
+    try {
+        const serviceId = req.params.id;
+        const providerId = req.user.userId;
+        const { service_name, description, price, category } = req.body;
+
+        if (!service_name || !price || !category) {
+            return res.status(400).json({ error: 'Service name, price, and category are required.' });
+        }
+
+        const sql = `
+            UPDATE services 
+            SET 
+                service_name = ?, 
+                description = ?, 
+                price = ?, 
+                category = ?
+            WHERE 
+                id = ? AND provider_id = ?
+        `;
+        
+        const [result] = await db.query(sql, [
+            service_name,
+            description,
+            price,
+            category,
+            serviceId,
+            providerId
+        ]);
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ error: 'Service not found or you are not authorized to update it.' });
+        }
+
+        res.json({ message: 'Service updated successfully!' });
+
+    } catch (err) {
+        console.error('Error updating service:', err);
+        return res.status(500).json({ error: 'Database error' });
+    }
+});
+// --- ADD THIS TO backend/server.js ---
+
+// GET a Provider's OWN Bookings (Providers Only)
+app.get('/api/bookings/provider', auth, async (req, res) => {
+    try {
+        const providerId = req.user.userId; // Get provider ID from token
+
+        // This query joins bookings with services and customer users
+        const sql = `
+            SELECT 
+                bookings.id,
+                bookings.booking_time,
+                bookings.status,
+                services.service_name,
+                users.full_name AS customer_name,
+                users.email AS customer_email
+            FROM bookings
+            JOIN services ON bookings.service_id = services.id
+            JOIN users ON bookings.customer_id = users.id
+            WHERE services.provider_id = ?
+            ORDER BY bookings.booking_time ASC
+        `;
+        
+        const [bookings] = await db.query(sql, [providerId]);
+
+        res.json(bookings);
+
+    } catch (err) {
+        console.error('Get provider bookings error:', err);
+        return res.status(500).json({ error: 'Database error' });
+    }
+});
+
+// --- ADD THIS TO backend/server.js ---
+
+// UPDATE a Booking Status (Providers Only)
+// This lets a provider confirm or cancel a booking
+app.put('/api/bookings/status/:id', auth, async (req, res) => {
+    try {
+        const providerId = req.user.userId;
+        const bookingId = req.params.id;
+        const { status } = req.body; // Expecting { "status": "confirmed" } or { "status": "cancelled" }
+
+        if (!['confirmed', 'cancelled'].includes(status)) {
+            return res.status(400).json({ error: 'Invalid status.' });
+        }
+
+        // This is a complex but secure query. It joins the tables to ensure
+        // that the provider (from the token) actually owns the service
+        // that this booking is for. A provider can't cancel another provider's booking.
+        const sql = `
+            UPDATE bookings b
+            JOIN services s ON b.service_id = s.id
+            SET b.status = ?
+            WHERE b.id = ? AND s.provider_id = ?
+        `;
+
+        const [result] = await db.query(sql, [status, bookingId, providerId]);
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({ error: 'Booking not found or you are not authorized to update it.' });
+        }
+
+        res.json({ message: `Booking ${status} successfully!` });
+
+    } catch (err) {
+        console.error('Update booking status error:', err);
+        return res.status(500).json({ error: 'Database error' });
+    }
+});
 
 
 // --- Start the server ---

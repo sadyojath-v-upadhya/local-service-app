@@ -7,11 +7,20 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <header>
-        <h2 id="welcome-message">Welcome!</h2>
-        <button id="logout-btn">Logout</button>
-    </header>
-
+    
+    <nav class="navbar">
+        <div class="nav-container container">
+            <a href="index.html" class="logo">ServiceApp</a>
+            <div class="nav-links">
+                <a href="index.html">Home</a>
+                <a href="provider_dashboard.html">My Services</a>
+            </div>
+            <div class="auth-buttons">
+                <span id="welcome-message" class="nav-welcome">Welcome!</span>
+                <button id="logout-btn" class="btn btn-primary">Logout</button>
+            </div>
+        </div>
+    </nav>
     <main id="provider-dashboard-page" class="container">
         <h1>Provider Dashboard</h1>
         
@@ -52,8 +61,55 @@
                 <div id="my-services-list">
                     </div>
             </div>
-        </div>
+
+            <div class="dashboard-card">
+                <h3>My Bookings</h3>
+                <div id="provider-bookings-list">
+                    </div>
+            </div>
+            </div>
     </main>
+
+    <div id="edit-modal-backdrop" class="modal-backdrop" style="display: none;"></div>
+    <div id="edit-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Edit Service</h3>
+                <span class="modal-close" id="modal-close-btn">&times;</span>
+            </div>
+            <div class="modal-body">
+                <form id="edit-service-form">
+                    <input type="hidden" id="edit-service-id">
+                    
+                    <div class="form-group">
+                        <label for="edit-service-name">Service Name:</label>
+                        <input type="text" id="edit-service-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-description">Description:</label>
+                        <textarea id="edit-description" rows="3"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-price">Price ($):</label>
+                        <input type="number" id="edit-price" step="0.01" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-category">Category:</label>
+                        <select id="edit-category" required>
+                            <option value="">-- Select Category --</option>
+                            <option value="cat1">Category 1</option>
+                            <option value="cat2">Category 2</option>
+                            <option value="cat3">Category 3</option>
+                            <option value="cat4">Category 4</option>
+                            <option value="cat5">Category 5</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                    <p id="edit-service-message"></p>
+                </form>
+            </div>
+        </div>
+    </div>
     
     <script src="app.js"></script>
 </body>
