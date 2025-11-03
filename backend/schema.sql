@@ -67,7 +67,7 @@ CREATE TABLE `services` (
   `service_name` varchar(255) NOT NULL,
   `description` text,
   `price` decimal(10,2) NOT NULL,
-  `category` enum('cat1','cat2','cat3','cat4','cat5') NOT NULL,
+  `category` varchar(100) NOT NULL,
   PRIMARY KEY (`id`),
   KEY `provider_id` (`provider_id`),
   CONSTRAINT `services_ibfk_1` FOREIGN KEY (`provider_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
