@@ -37,20 +37,31 @@
                         <textarea id="description" rows="3"></textarea>
                     </div>
                     <div class="form-group">
-                        <label for="price">Price ($):</label>
-                        <input type="number" id="price" step="0.01" required>
+                        <label for="price">Price:</label>
+                        <input type="number" id="price" step="1" required>
                     </div>
                     <div class="form-group">
-    <label for="category">Category:</label>
-    <select id="category" required>
-        <option value="">-- Select Category --</option>
-        <option value="event-lifestyle">Event & Lifestyle</option>
-        <option value="home-assistance">Home Assistance</option>
-        <option value="moving-delivery">Moving & Delivery</option>
-        <option value="education-training">Education & Training</option>
-        <option value="home-maintenance">Home Maintenance</option>
-    </select>
-</div>
+                        <label for="category">Category:</label>
+                        <select id="category" required>
+                            <option value="">-- Select Category --</option>
+                            <option value="event-lifestyle">Event & Lifestyle</option>
+                            <option value="home-assistance">Home Assistance</option>
+                            <option value="moving-delivery">Moving & Delivery</option>
+                            <option value="education-training">Education & Training</option>
+                            <option value="home-maintenance">Home Maintenance</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="phone_number">Contact Phone:</label>
+                        <input type="tel" id="phone_number" placeholder="e.g., 9876543210" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="service_type">Service Type:</label>
+                        <select id="service_type" required disabled>
+                            <option value="">-- Select a category first --</option>
+                        </select>
+                    </div>
                     <button type="submit">Create Service</button>
                     <p id="service-message"></p>
                 </form>
@@ -67,7 +78,7 @@
                 <div id="provider-bookings-list">
                     </div>
             </div>
-            </div>
+        </div>
     </main>
 
     <div id="edit-modal-backdrop" class="modal-backdrop" style="display: none;"></div>
@@ -94,16 +105,27 @@
                         <input type="number" id="edit-price" step="0.01" required>
                     </div>
                     <div class="form-group">
-    <label for="edit-category">Category:</label>
-    <select id="edit-category" required>
-        <option value="">-- Select Category --</option>
-        <option value="event-lifestyle">Event & Lifestyle</option>
-        <option value="home-assistance">Home Assistance</option>
-        <option value="moving-delivery">Moving & Delivery</option>
-        <option value="education-training">Education & Training</option>
-        <option value="home-maintenance">Home Maintenance</option>
-    </select>
-</div>
+                        <label for="edit-category">Category:</label>
+                        <select id="edit-category" required>
+                            <option value="">-- Select Category --</option>
+                            <option value="event-lifestyle">Event & Lifestyle</option>
+                            <option value="home-assistance">Home Assistance</option>
+                            <option value="moving-delivery">Moving & Delivery</option>
+                            <option value="education-training">Education & Training</option>
+                            <option value="home-maintenance">Home Maintenance</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="edit-phone-number">Contact Phone:</label>
+                        <input type="tel" id="edit-phone-number" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="edit-service-type">Service Type:</label>
+                        <select id="edit-service-type" required disabled>
+                            <option value="">-- Select a category first --</option>
+                        </select>
+                    </div>
                     <button type="submit" class="btn btn-primary">Save Changes</button>
                     <p id="edit-service-message"></p>
                 </form>

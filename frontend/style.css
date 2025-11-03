@@ -792,3 +792,11 @@ a {
 .btn-cancel:hover {
     background-color: #ffccc7;
 }
+
+.service-type-heading {
+    margin-top: 2rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid var(--primary-color);
+    color: var(--primary-color);
+}

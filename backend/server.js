@@ -6,7 +6,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 // Import Middleware
-const authMiddleware = require('./middleware/auth');
+const auth = require('./middleware/auth'); // Standardized to 'auth'
 const adminAuth = require('./middleware/adminAuth');
 
 // 2. Set up the Express app
@@ -127,9 +127,10 @@ app.post('/api/login', async (req, res) => {
 });
 
 // 5. Get All Services (Public, with Filtering)
+// === UPDATED ===
 app.get('/api/services', async (req, res) => {
     try {
-        const { category } = req.query; 
+        const { category, servicetype } = req.query; // Get both params
 
         let sql = `
             SELECT 
@@ -138,6 +139,8 @@ app.get('/api/services', async (req, res) => {
                 services.description, 
                 services.price, 
                 services.category, 
+                services.service_type,
+                services.phone_number, 
                 users.full_name AS provider_name 
             FROM services 
             JOIN users ON services.provider_id = users.id 
@@ -149,6 +152,11 @@ app.get('/api/services', async (req, res) => {
         if (category) {
             sql += ' AND services.category = ?';
             params.push(category);
+        }
+        
+        if (servicetype) {
+            sql += ' AND services.service_type = ?';
+            params.push(servicetype);
         }
         
         const [services] = await db.query(sql, params);
@@ -164,26 +172,28 @@ app.get('/api/services', async (req, res) => {
 // --- PROTECTED API Endpoints (Require a valid token) ---
 
 // 3. Create a new Service (Providers Only)
-app.post('/api/services', authMiddleware, async (req, res) => {
+// === UPDATED ===
+app.post('/api/services', auth, async (req, res) => { 
     if (req.user.role !== 'provider') {
         return res.status(403).json({ error: 'Access denied. Only providers can create services.' });
     }
     try {
-        const { service_name, description, price, category } = req.body;
+        // 1. Get phone_number from req.body
+        const { service_name, description, price, category, service_type, phone_number } = req.body;
         const provider_id = req.user.userId;
 
-        if (!service_name || !price || !category) {
-            return res.status(400).json({ error: 'Service name, price, and category are required.' });
+        if (!service_name || !price || !category || !service_type || !phone_number) {
+            return res.status(400).json({ error: 'Service name, price, category, service type, and phone number are required.' });
         }
-        // Updated category validation
-        // This is in your app.post('/api/services', ...) route
-if (!['event-lifestyle', 'home-assistance', 'moving-delivery', 'education-training', 'home-maintenance'].includes(category)) {
-    return res.status(400).json({ error: 'Invalid category.' });
-}
+        
+        if (!['event-lifestyle', 'home-assistance', 'moving-delivery', 'education-training', 'home-maintenance'].includes(category)) {
+            return res.status(400).json({ error: 'Invalid category.' });
+        }
 
+        // 2. Add 'phone_number' to the query
         await db.query(
-            'INSERT INTO services (provider_id, service_name, description, price, category) VALUES (?, ?, ?, ?, ?)',
-            [provider_id, service_name, (description || ''), price, category]
+            'INSERT INTO services (provider_id, service_name, description, price, category, service_type, phone_number) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [provider_id, service_name, (description || ''), price, category, service_type, phone_number]
         );
         res.status(201).json({ message: 'Service created successfully!' });
     } catch (err) {
@@ -193,12 +203,13 @@ if (!['event-lifestyle', 'home-assistance', 'moving-delivery', 'education-traini
 });
 
 // 4. Get a Provider's OWN Services (Providers Only)
-app.get('/api/services/my-services', authMiddleware, async (req, res) => {
+app.get('/api/services/my-services', auth, async (req, res) => {
     if (req.user.role !== 'provider') {
         return res.status(403).json({ error: 'Access denied. Not a provider.' });
     }
     try {
         const provider_id = req.user.userId;
+        // SELECT * will automatically include the new 'phone_number' column
         const [services] = await db.query(
             'SELECT * FROM services WHERE provider_id = ?',
             [provider_id]
@@ -211,21 +222,24 @@ app.get('/api/services/my-services', authMiddleware, async (req, res) => {
 });
 
 // 6. Create a new Booking (Customers Only)
-app.post('/api/bookings', authMiddleware, async (req, res) => {
+// --- UPDATED ---
+app.post('/api/bookings', auth, async (req, res) => {
     if (req.user.role !== 'customer') {
         return res.status(403).json({ error: 'Access denied. Only customers can make bookings.' });
     }
     try {
-        const { service_id, booking_time } = req.body;
+        // --- 1. Get new data from req.body ---
+        const { service_id, booking_time, customer_phone, booking_details } = req.body;
         const customer_id = req.user.userId;
 
         if (!service_id || !booking_time) {
             return res.status(400).json({ error: 'Service ID and booking time are required.' });
         }
         
+        // --- 2. Add new columns to the query ---
         await db.query(
-            'INSERT INTO bookings (customer_id, service_id, booking_time, status) VALUES (?, ?, ?, ?)',
-            [customer_id, service_id, booking_time, 'pending']
+            'INSERT INTO bookings (customer_id, service_id, booking_time, status, customer_phone, booking_details) VALUES (?, ?, ?, ?, ?, ?)',
+            [customer_id, service_id, booking_time, 'pending', customer_phone, booking_details]
         );
         res.status(201).json({ message: 'Service booked successfully!' });
     } catch (err) {
@@ -235,7 +249,7 @@ app.post('/api/bookings', authMiddleware, async (req, res) => {
 });
 
 // 7. Get a Customer's OWN Bookings (Customers Only)
-app.get('/api/bookings/my-bookings', authMiddleware, async (req, res) => {
+app.get('/api/bookings/my-bookings', auth, async (req, res) => {
     if (req.user.role !== 'customer') {
         return res.status(403).json({ error: 'Access denied. Not a customer.' });
     }
@@ -302,69 +316,63 @@ app.get('/api/admin/all-bookings', adminAuth, async (req, res) => {
         res.status(500).json({ error: 'Server error' });
     }
 });
-// --- ADD THIS TO YOUR backend/server.js ---
 
-// Make sure you have imported your auth middleware at the top
-const auth = require('./middleware/auth');
-
-// ... (your other app.get, app.post routes) ...
-
-// DELETE a service (for providers)
 // DELETE a service (for providers) - ASYNC/AWAIT VERSION
-app.delete('/api/services/:id', auth, async (req, res) => { // Added 'async'
-    try { // Added 'try'
+app.delete('/api/services/:id', auth, async (req, res) => { 
+    try { 
         const serviceId = req.params.id;
-        const providerId = req.user.userId; // Get provider ID from auth token
+        const providerId = req.user.userId; 
 
         const sql = 'DELETE FROM services WHERE id = ? AND provider_id = ?';
         
-        // Use 'await' and get the result
-        const [result] = await db.query(sql, [serviceId, providerId]); // Used 'await'
+        const [result] = await db.query(sql, [serviceId, providerId]); 
 
         if (result.affectedRows === 0) {
-            // This means no service was found, or the provider didn't own it
             return res.status(404).json({ error: 'Service not found or you are not authorized to delete it.' });
         }
-
-        // Success! Send a JSON confirmation
         res.json({ message: 'Service deleted successfully' });
 
-    } catch (err) { // Added 'catch'
+    } catch (err) { 
         console.error('Error deleting service:', err);
-        // Send a JSON error
         return res.status(500).json({ error: 'Database error' });
     }
 });
-// --- ADD THIS TO backend/server.js ---
 
 // UPDATE a service (Providers Only)
-// This responds to a PUT request
+// === UPDATED ===
 app.put('/api/services/:id', auth, async (req, res) => {
     try {
         const serviceId = req.params.id;
         const providerId = req.user.userId;
-        const { service_name, description, price, category } = req.body;
+        // 1. Get phone_number from req.body
+        const { service_name, description, price, category, service_type, phone_number } = req.body;
 
-        if (!service_name || !price || !category) {
-            return res.status(400).json({ error: 'Service name, price, and category are required.' });
+        if (!service_name || !price || !category || !service_type || !phone_number) {
+            return res.status(400).json({ error: 'Service name, price, category, service type, and phone number are required.' });
         }
 
+        // 2. Add 'phone_number' to the SET clause
         const sql = `
             UPDATE services 
             SET 
                 service_name = ?, 
                 description = ?, 
                 price = ?, 
-                category = ?
+                category = ?,
+                service_type = ?,
+                phone_number = ?
             WHERE 
                 id = ? AND provider_id = ?
         `;
         
+        // 3. Add 'phone_number' to the parameters array
         const [result] = await db.query(sql, [
             service_name,
             description,
             price,
             category,
+            service_type,
+            phone_number,
             serviceId,
             providerId
         ]);
@@ -380,19 +388,22 @@ app.put('/api/services/:id', auth, async (req, res) => {
         return res.status(500).json({ error: 'Database error' });
     }
 });
-// --- ADD THIS TO backend/server.js ---
 
 // GET a Provider's OWN Bookings (Providers Only)
+// --- UPDATED ---
 app.get('/api/bookings/provider', auth, async (req, res) => {
     try {
-        const providerId = req.user.userId; // Get provider ID from token
+        const providerId = req.user.userId; 
 
-        // This query joins bookings with services and customer users
         const sql = `
             SELECT 
                 bookings.id,
                 bookings.booking_time,
                 bookings.status,
+                -- === ADD THESE TWO LINES ===
+                bookings.customer_phone,
+                bookings.booking_details,
+                -- === END OF NEW LINES ===
                 services.service_name,
                 users.full_name AS customer_name,
                 users.email AS customer_email
@@ -413,23 +424,17 @@ app.get('/api/bookings/provider', auth, async (req, res) => {
     }
 });
 
-// --- ADD THIS TO backend/server.js ---
-
 // UPDATE a Booking Status (Providers Only)
-// This lets a provider confirm or cancel a booking
 app.put('/api/bookings/status/:id', auth, async (req, res) => {
     try {
         const providerId = req.user.userId;
         const bookingId = req.params.id;
-        const { status } = req.body; // Expecting { "status": "confirmed" } or { "status": "cancelled" }
+        const { status } = req.body; 
 
         if (!['confirmed', 'cancelled'].includes(status)) {
             return res.status(400).json({ error: 'Invalid status.' });
         }
 
-        // This is a complex but secure query. It joins the tables to ensure
-        // that the provider (from the token) actually owns the service
-        // that this booking is for. A provider can't cancel another provider's booking.
         const sql = `
             UPDATE bookings b
             JOIN services s ON b.service_id = s.id
