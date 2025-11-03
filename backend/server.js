@@ -176,9 +176,10 @@ app.post('/api/services', authMiddleware, async (req, res) => {
             return res.status(400).json({ error: 'Service name, price, and category are required.' });
         }
         // Updated category validation
-        if (!['cat1', 'cat2', 'cat3', 'cat4', 'cat5'].includes(category)) {
-            return res.status(400).json({ error: 'Invalid category.' });
-        }
+        // This is in your app.post('/api/services', ...) route
+if (!['event-lifestyle', 'home-assistance', 'moving-delivery', 'education-training', 'home-maintenance'].includes(category)) {
+    return res.status(400).json({ error: 'Invalid category.' });
+}
 
         await db.query(
             'INSERT INTO services (provider_id, service_name, description, price, category) VALUES (?, ?, ?, ?, ?)',
