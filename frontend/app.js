@@ -139,68 +139,54 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // --- Reusable function for auth check and logout ---
-    // --- Reusable function for auth check and logout ---
-function setupDashboardCommon() {
-    const token = localStorage.getItem('token');
-    const userString = localStorage.getItem('user');
-    let user = null; // Default to null
+    function setupDashboardCommon() {
+        const token = localStorage.getItem('token');
+        const userString = localStorage.getItem('user');
+        let user = null; // Default to null
 
-    // 1. Safely try to parse the user string
-    try {
-        // This will correctly parse valid JSON
-        // or turn the string "null" into the value null
-        user = JSON.parse(userString); 
-    } catch (e) {
-        // This will catch errors if userString is "undefined" or malformed JSON
-        console.error("Failed to parse user data from localStorage:", e);
-        // User remains null
-    }
+        // 1. Safely try to parse the user string
+        try {
+            user = JSON.parse(userString); 
+        } catch (e) {
+            console.error("Failed to parse user data from localStorage:", e);
+        }
 
-    // 2. Auth Check (Route Guard)
-    // This check now correctly handles:
-    // - No token (token is null)
-    // - No user (user is null because it was "null" in storage)
-    // - Bad user (user is null because JSON.parse failed)
-    if (!token || !user) {
-        // Clear any bad data to prevent loops
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
-        
-        window.location.href = 'login.html';
-        return null; // Stop execution if not logged in
-    }
-
-    // 3. User is logged in, welcome them
-    const welcomeMessage = document.getElementById("welcome-message");
-    const logoutButton = document.getElementById("logout-btn");
-
-    if (welcomeMessage) {
-        welcomeMessage.textContent = `Hi, ${user.full_name}!`;
-    }
-
-    // 4. Logout Button Logic
-    if (logoutButton) {
-        logoutButton.addEventListener("click", () => {
+        // 2. Auth Check (Route Guard)
+        if (!token || !user) {
             localStorage.removeItem('token');
             localStorage.removeItem('user');
+            
             window.location.href = 'login.html';
-        });
+            return null; // Stop execution if not logged in
+        }
+
+        // 3. User is logged in, welcome them
+        const welcomeMessage = document.getElementById("welcome-message");
+        const logoutButton = document.getElementById("logout-btn");
+
+        if (welcomeMessage) {
+            welcomeMessage.textContent = `Hi, ${user.full_name}!`;
+        }
+
+        // 4. Logout Button Logic
+        if (logoutButton) {
+            logoutButton.addEventListener("click", () => {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                window.location.href = 'login.html';
+            });
+        }
+        
+        return { user, token }; // Return credentials for other functions to use
     }
-    
-    return { user, token }; // Return credentials for other functions to use
-}
 
     // --- PART 3: CUSTOMER DASHBOARD ---
-    // === UPDATED SECTION ===
     if (document.getElementById('customer-dashboard-page')) {
         const auth = setupDashboardCommon();
         if (auth) { // Only run if auth check passed
             fetchMyBookings(auth.token);
-            // 'fetchAllServices' and 'showAllBtn' logic has been removed
-            // as the "Browse & Book" section was removed from the HTML.
         }
     }
-    // === END OF UPDATED SECTION ===
 
     // --- PART 4: PROVIDER DASHBOARD ---
     if (document.getElementById('provider-dashboard-page')) {
@@ -248,10 +234,8 @@ function setupDashboardCommon() {
         
         if (types && types.length > 0) {
             dropdown.disabled = false;
-            // Add a default "select" option
             dropdown.innerHTML = '<option value="">-- Select Service Type --</option>';
             
-            // Add the new options
             types.forEach(type => {
                 const option = document.createElement('option');
                 option.value = type; 
@@ -259,7 +243,6 @@ function setupDashboardCommon() {
                 dropdown.appendChild(option);
             });
         } else {
-            // If no category is selected, or category has no types
             dropdown.disabled = true;
             dropdown.innerHTML = '<option value="">-- Select a category first --</option>';
         }
@@ -290,7 +273,6 @@ function setupDashboardCommon() {
                 const serviceEl = document.createElement('div');
                 serviceEl.className = 'service-item'; 
                 
-                // === IMAGE LOGIC UPDATED ===
                 const imageUrl = serviceTypeMap[service.service_type] || serviceTypeMap['General'];
 
                 serviceEl.innerHTML = `
@@ -332,16 +314,14 @@ function setupDashboardCommon() {
             event.preventDefault();
             messageEl.textContent = '';
 
-            // === UPDATED THIS OBJECT ===
             const serviceData = {
                 service_name: document.getElementById('service_name').value,
                 description: document.getElementById('description').value,
                 price: document.getElementById('price').value,
                 category: document.getElementById('category').value,
                 service_type: document.getElementById('service_type').value,
-                phone_number: document.getElementById('phone_number').value // <-- ADDED
+                phone_number: document.getElementById('phone_number').value 
             };
-            // === END OF UPDATE ===
 
             try {
                 const response = await fetch('http://localhost:3000/api/services', {
@@ -369,7 +349,8 @@ function setupDashboardCommon() {
     }
 
     // --- CUSTOMER FUNCTION: Fetch ALL Services ---
-    // --- UPDATED ---
+    // This function is no longer called from the customer dashboard,
+    // but it is still needed for the browse pages (e.g., loadDetailsPage)
     async function fetchAllServices(token, category = null) {
         const listEl = document.getElementById('all-services-list');
         if (!listEl) return; 
@@ -395,7 +376,6 @@ function setupDashboardCommon() {
                 const serviceEl = document.createElement('div');
                 serviceEl.className = 'service-item';
 
-                // === IMAGE LOGIC UPDATED ===
                 const imageUrl = serviceTypeMap[service.service_type] || serviceTypeMap['General'];
                 
                 serviceEl.innerHTML = `
@@ -407,88 +387,12 @@ function setupDashboardCommon() {
                         <p><b>Category:</b> ${service.category}</p>
                         <p><b>Phone:</b> ${service.phone_number || 'N/A'}</p>
                         <p>${service.description || ''}</p>
-                        <div class="booking-form">
-                            <input type="datetime-local" id="book-time-${service.id}" required>
-                            <input type="tel" id="book-phone-${service.id}" placeholder="Your Phone (e.g. +1...)" style="margin-top: 5px;">
-                            <textarea id="book-details-${service.id}" placeholder="Booking Details (e.g., 'back door')" rows="2" style="margin-top: 5px;"></textarea>
-                            <button class="book-btn" data-service-id="${service.id}" style="margin-top: 5px;">Book Now</button>
-                        </div>
                     </div>
                 `;
                 listEl.appendChild(serviceEl);
             });
-            document.querySelectorAll('.book-btn').forEach(button => {
-                button.addEventListener('click', () => {
-                    const serviceId = button.dataset.serviceId;
-                    const timeInput = document.getElementById(`book-time-${serviceId}`);
-                    const phoneInput = document.getElementById(`book-phone-${service.id}`);
-                    const detailsInput = document.getElementById(`book-details-${service.id}`);
-
-                    const bookingTime = timeInput.value;
-                    const customerPhone = phoneInput.value;
-                    const bookingDetails = detailsInput.value;
-
-                    if (!bookingTime) {
-                        alert('Please select a date and time.');
-                        return;
-                    }
-                    bookService(token, serviceId, bookingTime, customerPhone, bookingDetails);
-                });
-            });
         } catch (err) {
             listEl.innerHTML = `<p style="color: red;">Error: ${err.message}</p>`;
-        }
-    }
-
-
-    // --- CUSTOMER FUNCTION: Handle "Book Service" Action ---
-    // --- UPDATED ---
-    async function bookService(token, serviceId, bookingTime, customerPhone, bookingDetails) {
-        let messageEl = document.getElementById('booking-message'); 
-        if (!messageEl) {
-             messageEl = document.getElementById('booking-message-dashboard'); 
-        }
-        if (!messageEl) return;
-        
-        messageEl.textContent = 'Booking in progress...';
-        messageEl.style.color = 'black';
-        try {
-            const response = await fetch('http://localhost:3000/api/bookings', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify({
-                    service_id: serviceId,
-                    booking_time: bookingTime,
-                    customer_phone: customerPhone,
-                    booking_details: bookingDetails
-                })
-            });
-            const result = await response.json();
-            if (!response.ok) throw new Error(result.error);
-            
-            messageEl.textContent = 'Booking successful!';
-            messageEl.style.color = 'green';
-            
-            const bookingsList = document.getElementById('my-bookings-list');
-            if (bookingsList) {
-                fetchMyBookings(token);
-            }
-            
-            // Clear all inputs
-            const timeInput = document.getElementById(`book-time-${serviceId}`) || document.getElementById('book-time');
-            const phoneInput = document.getElementById(`book-phone-${serviceId}`) || document.getElementById('book-phone');
-            const detailsInput = document.getElementById(`book-details-${serviceId}`) || document.getElementById('book-details');
-            
-            if (timeInput) timeInput.value = '';
-            if (phoneInput) phoneInput.value = '';
-            if (detailsInput) detailsInput.value = '';
-
-        } catch (err) {
-            messageEl.textContent = `Error: ${err.message}`;
-            messageEl.style.color = 'red';
         }
     }
 
@@ -608,7 +512,6 @@ function setupDashboardCommon() {
         listContainer.innerHTML = '<p>Loading service types...</p>';
 
         try {
-            // 1. Fetch all services for this category
             const response = await fetch(`http://localhost:3000/api/services?category=${category}`);
             if (!response.ok) throw new Error('Failed to fetch services');
             
@@ -619,20 +522,16 @@ function setupDashboardCommon() {
                 return;
             }
 
-            // 2. Get a *unique* list of service types from the results
             const uniqueServiceTypes = [...new Set(services.map(service => service.service_type))];
 
-            listContainer.innerHTML = ''; // Clear "loading" message
+            listContainer.innerHTML = ''; 
 
-            // 3. Create a card for each unique service type
             uniqueServiceTypes.forEach(serviceType => {
                 const card = document.createElement('a');
-                card.className = 'provider-card'; // Re-use the same style
+                card.className = 'provider-card'; 
                 
-                // 4. Create the new link for providers.html, passing BOTH params
                 card.href = `providers.html?category=${category}&servicetype=${encodeURIComponent(serviceType)}`; 
                 
-                // Use a placeholder image from our map
                 const imageUrl = serviceTypeMap[serviceType] || serviceTypeMap['General'];
                 
                 card.innerHTML = `
@@ -651,7 +550,6 @@ function setupDashboardCommon() {
     // --- (NEW) BROWSE HELPER FUNCTION: Load Providers Page ---
     async function loadProvidersPage() {
         const params = new URLSearchParams(window.location.search);
-        // 1. Get BOTH parameters from the URL
         const category = params.get('category');
         const servicetype = params.get('servicetype');
 
@@ -669,7 +567,6 @@ function setupDashboardCommon() {
         listContainer.innerHTML = '<p>Loading services...</p>';
 
         try {
-            // 2. Fetch services filtered by BOTH category AND service type
             const response = await fetch(`http://localhost:3000/api/services?category=${category}&servicetype=${encodeURIComponent(servicetype)}`);
             if (!response.ok) throw new Error('Failed to fetch services');
             
@@ -680,15 +577,13 @@ function setupDashboardCommon() {
                 return;
             }
 
-            listContainer.innerHTML = ''; // Clear "loading" message
+            listContainer.innerHTML = ''; 
 
-            // 3. This is now a simple list, not grouped
             services.forEach(service => {
                 const card = document.createElement('a');
                 card.className = 'provider-card';
                 card.href = `details.html?id=${service.id}`; 
                 
-                // === IMAGE LOGIC UPDATED ===
                 const imageUrl = serviceTypeMap[service.service_type] || serviceTypeMap['General'];
 
                 card.innerHTML = `
@@ -720,15 +615,16 @@ function setupDashboardCommon() {
 
         const token = localStorage.getItem('token');
         if (!token) {
-            container.innerHTML = '<h1>Please Log In</h1><p>You must be logged in to book a service. <a href="login.html">Login here</a>.</p>';
+            // User is not logged in, show a friendly message
+            // We need to fetch public service data to display it
+            fetchServiceDetailsPublic(serviceId);
             return;
         }
 
         container.innerHTML = '<p>Loading service details...</p>';
 
         try {
-            // NOTE: Fetching all services to find one by ID. 
-            // A dedicated /api/services/:id endpoint would be more efficient.
+            // User is logged in, fetch service data
             const response = await fetch('http://localhost:3000/api/services');
             if (!response.ok) throw new Error('Failed to fetch service data');
             const services = await response.json();
@@ -766,30 +662,120 @@ function setupDashboardCommon() {
                             <label for="book-details">Booking Details:</label>
                             <textarea id="book-details" placeholder="e.g., 'back door', '2nd floor'" rows="3"></textarea>
                         </div>
-                        <button id="book-now-btn" class="btn btn-primary">Book Now</button>
+                        
+                        <button id="book-now-btn" class="btn btn-primary">Pay & Book Now</button>
                     </div>
                     <p id="booking-message"></p> 
                 </div>
             `;
-            // === END OF HTML UPDATE ===
 
-            document.getElementById('book-now-btn').addEventListener('click', () => {
+            // === UPDATED 'Book Now' Button Logic for PayU ===
+            document.getElementById('book-now-btn').addEventListener('click', async () => {
+                const messageEl = document.getElementById('booking-message');
+                messageEl.textContent = 'Connecting to payment gateway...';
+
+                // 1. Get all the data needed for the booking
                 const bookingTime = document.getElementById('book-time').value;
                 const customerPhone = document.getElementById('book-phone').value;
                 const bookingDetails = document.getElementById('book-details').value;
-
+                
                 if (!bookingTime) {
                     alert('Please select a date and time.');
+                    messageEl.textContent = '';
                     return;
                 }
-                bookService(token, service.id, bookingTime, customerPhone, bookingDetails);
+
+                // 2. Send ALL data to our backend booking route
+                try {
+                    const response = await fetch('http://localhost:3000/api/bookings', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${token}`
+                        },
+                        body: JSON.stringify({
+                            // Booking Details
+                            service_id: service.id,
+                            booking_time: bookingTime,
+                            customer_phone: customerPhone,
+                            booking_details: bookingDetails,
+                            // Payment Details
+                            service_price: service.price, // Send the price
+                            service_name: service.service_name // Send the service name
+                        })
+                    });
+
+                    if (!response.ok) {
+                        const err = await response.json();
+                        throw new Error(err.error || 'Server error setting up payment.');
+                    }
+                    
+                    // 3. Get the HTML form from the server
+                    const htmlForm = await response.text();
+                    
+                    // 4. A more reliable way to submit the form
+                    // This is the FIX for the blank page
+                    const formContainer = document.createElement('div');
+                    formContainer.innerHTML = htmlForm;
+                    document.body.appendChild(formContainer);
+                    const payuForm = document.forms['payuForm'];
+                    if (payuForm) {
+                        payuForm.submit(); // This will now redirect you to PayU
+                    } else {
+                        throw new Error('Could not find the payment form from the server.');
+                    }
+
+                } catch (err) {
+                    messageEl.textContent = `Error: ${err.message}`;
+                    messageEl.style.color = 'red';
+                }
             });
+            // === END OF UPDATED BUTTON LOGIC ===
 
         } catch (err) {
             container.innerHTML = `<h1 style="color:red;">Error: ${err.message}</h1>`;
         }
     }
     // === END OF UPDATED SECTION ===
+
+    // This function is for users who are NOT logged in
+    async function fetchServiceDetailsPublic(serviceId) {
+        const container = document.getElementById('service-details-container');
+        try {
+            const response = await fetch('http://localhost:3000/api/services');
+            if (!response.ok) throw new Error('Failed to fetch service data');
+            const services = await response.json();
+            const service = services.find(s => s.id == serviceId); 
+
+            if (!service) {
+                throw new Error('Service not found in the database.');
+            }
+
+            const imageUrl = serviceTypeMap[service.service_type] || serviceTypeMap['General'];
+
+            container.innerHTML = `
+                <img src="${imageUrl}" alt="${service.service_name}" class="details-img">
+                <div class="details-info">
+                    <h1>${service.service_name}</h1>
+                    <p><b>Provider:</b> ${service.provider_name}</p>
+                    <p><b>Category:</b> ${service.category}</p>
+                    <p><b>Service Type:</b> ${service.service_type}</p>
+                    <p><b>Phone:</b> ${service.phone_number || 'N/A'}</p>
+                    <p><b>Price:</b> Rs${service.price}</p>
+                    <p>${service.description || 'No description available.'}</p>
+                    <hr>
+                    <h3>Book This Service</h3>
+                    <div class="booking-form-simple">
+                        <p style="font-weight: 600; color: #dc3545;">
+                            Please <a href="login.html">log in</a> or <a href="register.html">register</a> to book a service.
+                        </p>
+                    </div>
+                </div>
+            `;
+        } catch (err) {
+            container.innerHTML = `<h1 style="color:red;">Error: ${err.message}</h1>`;
+        }
+    }
 
 
     // --- (NEW) PROVIDER FUNCTION: Handle Delete Service ---
@@ -861,17 +847,15 @@ function setupDashboardCommon() {
 
     // 2. This function opens the modal and fills the form
     function openEditModal(service) {
-        // === UPDATED THIS FUNCTION ===
         document.getElementById('edit-service-id').value = service.id;
         document.getElementById('edit-service-name').value = service.service_name;
         document.getElementById('edit-description').value = service.description;
         document.getElementById('edit-price').value = service.price;
         document.getElementById('edit-category').value = service.category;
-        document.getElementById('edit-phone-number').value = service.phone_number; // <-- ADDED
+        document.getElementById('edit-phone-number').value = service.phone_number; 
         
         populateServiceTypes(service.category, 'edit-service-type');
         document.getElementById('edit-service-type').value = service.service_type; 
-        // === END OF UPDATE ===
         
         document.getElementById('edit-service-message').textContent = '';
         document.getElementById('edit-modal-backdrop').style.display = 'block';
@@ -889,16 +873,14 @@ function setupDashboardCommon() {
         const serviceId = document.getElementById('edit-service-id').value;
         const messageEl = document.getElementById('edit-service-message');
         
-        // === UPDATED THIS OBJECT ===
         const updatedData = {
             service_name: document.getElementById('edit-service-name').value,
             description: document.getElementById('edit-description').value,
             price: document.getElementById('edit-price').value,
             category: document.getElementById('edit-category').value,
             service_type: document.getElementById('edit-service-type').value,
-            phone_number: document.getElementById('edit-phone-number').value // <-- ADDED
+            phone_number: document.getElementById('edit-phone-number').value 
         };
-        // === END OF UPDATE ===
 
         messageEl.textContent = 'Saving...';
         messageEl.style.color = 'black';
@@ -930,7 +912,6 @@ function setupDashboardCommon() {
     }
 
     // --- (NEW) PROVIDER FUNCTION: Fetch Provider's Bookings ---
-    // --- UPDATED ---
     async function fetchMyProviderBookings(token) {
         const listEl = document.getElementById('provider-bookings-list');
         if (!listEl) return;
@@ -954,7 +935,6 @@ function setupDashboardCommon() {
                 bookingEl.className = 'service-item'; 
                 const bookingDate = new Date(booking.booking_time).toLocaleString();
 
-                // Display new booking data
                 bookingEl.innerHTML = `
                     <div class="service-card-body">
                         <h4>${booking.service_name}</h4>
