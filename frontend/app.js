@@ -5,8 +5,6 @@ document.addEventListener("DOMContentLoaded", () => {
     let myServicesCache = []; 
 
     // === THIS IS YOUR NEW DATA MAP ===
-    // This map provides images for your service types.
-    // You can update this object whenever you want.
     const serviceTypeMap = {
         'Purohit': 'https://images.unsplash.com/photo-1625072290979-cac544181be8?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8cG9vamF8ZW58MHx8MHx8fDA%3D&auto=format&fit=crop&q=60&w=600',
         'Photography': 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
@@ -185,6 +183,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const auth = setupDashboardCommon();
         if (auth) { // Only run if auth check passed
             fetchMyBookings(auth.token);
+            // Add a listener for the "Pay Now" buttons
+            setupPayNowButtons(auth.token);
         }
     }
 
@@ -225,12 +225,11 @@ document.addEventListener("DOMContentLoaded", () => {
     // --- ALL HELPER FUNCTIONS ---
     //
 
-    // --- (NEW) HELPER FUNCTION: Populate Service Types (for Provider Forms) ---
     function populateServiceTypes(category, serviceTypeDropdownId) {
         const dropdown = document.getElementById(serviceTypeDropdownId);
         dropdown.innerHTML = ''; // Clear old options
         
-        const types = providerServiceTypeMap[category]; // Get the list of types from our map
+        const types = providerServiceTypeMap[category]; 
         
         if (types && types.length > 0) {
             dropdown.disabled = false;
@@ -248,7 +247,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // --- PROVIDER FUNCTION: Fetch Provider's Own Services ---
     async function fetchMyServices(token) {
         const listEl = document.getElementById('my-services-list');
         if (!listEl) return; 
@@ -297,8 +295,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-
-    // --- PROVIDER FUNCTION: Handle "Create Service" Form ---
     function setupCreateServiceForm(token) {
         const form = document.getElementById('create-service-form');
         const messageEl = document.getElementById('service-message');
@@ -348,80 +344,149 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // --- CUSTOMER FUNCTION: Fetch ALL Services ---
-    // This function is no longer called from the customer dashboard,
-    // but it is still needed for the browse pages (e.g., loadDetailsPage)
-    async function fetchAllServices(token, category = null) {
-        const listEl = document.getElementById('all-services-list');
-        if (!listEl) return; 
-        listEl.innerHTML = '<p>Loading available services...</p>';
-        try {
-            let url = 'http://localhost:3000/api/services';
-            if (category) {
-                url += `?category=${category}`;
-            }
-            const response = await fetch(url); 
-            if (!response.ok) throw new Error('Failed to fetch services');
-            const services = await response.json();
-            if (services.length === 0) {
-                if (category) {
-                    listEl.innerHTML = `<p>No services found for <b>${category}</b>.</p>`;
-                } else {
-                    listEl.innerHTML = '<p>No services are available at this time.</p>';
-                }
-                return;
-            }
-            listEl.innerHTML = ''; 
-            services.forEach(service => {
-                const serviceEl = document.createElement('div');
-                serviceEl.className = 'service-item';
+    // --- (NEW) CUSTOMER FUNCTION: Request a Booking ---
+    async function requestBooking(token, serviceId) {
+        const messageEl = document.getElementById('booking-message');
+        messageEl.textContent = 'Sending request...';
+        messageEl.style.color = 'black';
 
-                const imageUrl = serviceTypeMap[service.service_type] || serviceTypeMap['General'];
-                
-                serviceEl.innerHTML = `
-                    <img src="${imageUrl}" alt="${service.service_name}" class="service-card-img">
-                    <div class="service-card-body">
-                        <h4>${service.service_name}</h4>
-                        <p><b>Provider:</b> ${service.provider_name}</p>
-                        <p><b>Price:</b> Rs${service.price}</p>
-                        <p><b>Category:</b> ${service.category}</p>
-                        <p><b>Phone:</b> ${service.phone_number || 'N/A'}</p>
-                        <p>${service.description || ''}</p>
-                    </div>
-                `;
-                listEl.appendChild(serviceEl);
+        try {
+            const response = await fetch('http://localhost:3000/api/bookings', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    service_id: serviceId,
+                    booking_time: document.getElementById('book-time').value,
+                    customer_phone: document.getElementById('book-phone').value,
+                    booking_details: document.getElementById('book-details').value
+                })
             });
+
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.error || 'Failed to send request');
+            }
+            
+            messageEl.textContent = 'Booking request sent successfully! Awaiting provider confirmation.';
+            messageEl.style.color = 'green';
+            document.getElementById('book-now-btn').disabled = true;
+
         } catch (err) {
-            listEl.innerHTML = `<p style="color: red;">Error: ${err.message}</p>`;
+            messageEl.textContent = `Error: ${err.message}`;
+            messageEl.style.color = 'red';
         }
     }
 
+
+    // --- (NEW) CUSTOMER FUNCTION: Pay for a Booking ---
+    async function payForBooking(token, bookingId) {
+        const container = document.getElementById('my-bookings-list') || document.body;
+        
+        try {
+            // Call the new backend route to create a payment order
+            const response = await fetch(`http://localhost:3000/api/payment/create-order/${bookingId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            if (!response.ok) {
+                const err = await response.json();
+                throw new Error(err.error || 'Server error setting up payment.');
+            }
+            
+            // Get the HTML form from the server
+            const htmlForm = await response.text();
+            
+            // Use the reliable form submission method
+            const formContainer = document.createElement('div');
+            formContainer.innerHTML = htmlForm;
+            document.body.appendChild(formContainer);
+            const payuForm = document.forms['payuForm'];
+            if (payuForm) {
+                payuForm.submit(); // Redirect to PayU
+            } else {
+                throw new Error('Could not find the payment form from the server.');
+            }
+
+        } catch (err) {
+            container.innerHTML += `<p style="color:red;">Error: ${err.message}</p>`;
+        }
+    }
+
+
+    // --- (NEW) CUSTOMER FUNCTION: Set up "Pay Now" Buttons ---
+    function setupPayNowButtons(token) {
+        const listEl = document.getElementById('my-bookings-list');
+        if (!listEl) return;
+
+        // Use event delegation to listen for clicks on future buttons
+        listEl.addEventListener('click', (event) => {
+            if (event.target.classList.contains('pay-now-btn')) {
+                const bookingId = event.target.dataset.id;
+                if (confirm('You will be redirected to PayU to complete your payment.')) {
+                    payForBooking(token, bookingId);
+                }
+            }
+        });
+    }
+
     // --- CUSTOMER FUNCTION: Fetch Customer's Own Bookings ---
+    // === THIS FUNCTION IS UPDATED ===
     async function fetchMyBookings(token) {
         const listEl = document.getElementById('my-bookings-list');
         if (!listEl) return; 
         listEl.innerHTML = '<p>Loading your bookings...</p>';
+        
+        // This map makes statuses user-friendly
+        const statusMap = {
+            'pending': 'Awaiting Provider Confirmation',
+            'awaiting_payment': 'Awaiting Your Payment',
+            'confirmed': 'Confirmed',
+            'cancelled': 'Cancelled',
+            'completed': 'Completed'
+        };
+
         try {
             const response = await fetch('http://localhost:3000/api/bookings/my-bookings', {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
             if (!response.ok) throw new Error('Failed to fetch bookings');
+            
             const bookings = await response.json();
+            
             if (bookings.length === 0) {
                 listEl.innerHTML = '<p>You have no bookings.</p>';
                 return;
             }
             listEl.innerHTML = ''; 
+            
             bookings.forEach(booking => {
                 const bookingEl = document.createElement('div');
                 bookingEl.className = 'service-item';
                 const bookingDate = new Date(booking.booking_time).toLocaleString();
+                
+                // Get the friendly status message
+                const friendlyStatus = statusMap[booking.status] || booking.status;
+                
+                // --- ADDED PAYMENT BUTTON LOGIC ---
+                let payButtonHtml = '';
+                if (booking.status === 'awaiting_payment') {
+                    payButtonHtml = `<button class="btn btn-primary pay-now-btn" data-id="${booking.id}">Pay Now (Rs${booking.price})</button>`;
+                }
+                
                 bookingEl.innerHTML = `
                     <h4>${booking.service_name}</h4>
                     <p><b>Provider:</b> ${booking.provider_name}</p>
-                    <p><b>Status:</b> ${booking.status}</p>
+                    <p><b>Status:</b> <span class="status-${booking.status}">${friendlyStatus}</span></p>
                     <p><b>Time:</b> ${bookingDate}</p>
                     <p><b>Price:</b> Rs${booking.price}</p>
+                    ${payButtonHtml} 
                 `;
                 listEl.appendChild(bookingEl);
             });
@@ -601,7 +666,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     
     // --- (NEW) BROWSE HELPER FUNCTION: Load Details Page ---
-    // === UPDATED SECTION ===
+    // === THIS FUNCTION IS UPDATED ===
     async function loadDetailsPage() {
         const params = new URLSearchParams(window.location.search);
         const serviceId = params.get('id');
@@ -615,8 +680,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const token = localStorage.getItem('token');
         if (!token) {
-            // User is not logged in, show a friendly message
-            // We need to fetch public service data to display it
             fetchServiceDetailsPublic(serviceId);
             return;
         }
@@ -636,6 +699,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const imageUrl = serviceTypeMap[service.service_type] || serviceTypeMap['General'];
 
+            // Update HTML for logged-in user
             container.innerHTML = `
                 <img src="${imageUrl}" alt="${service.service_name}" class="details-img">
                 <div class="details-info">
@@ -647,7 +711,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     <p><b>Price:</b> Rs${service.price}</p>
                     <p>${service.description || 'No description available.'}</p>
                     <hr>
-                    <h3>Book This Service</h3>
+                    <h3>Request This Service</h3>
                     
                     <div class="booking-form-simple">
                         <div class="form-group">
@@ -663,72 +727,23 @@ document.addEventListener("DOMContentLoaded", () => {
                             <textarea id="book-details" placeholder="e.g., 'back door', '2nd floor'" rows="3"></textarea>
                         </div>
                         
-                        <button id="book-now-btn" class="btn btn-primary">Pay & Book Now</button>
+                        <button id="book-now-btn" class="btn btn-primary">Request to Book</button>
                     </div>
                     <p id="booking-message"></p> 
                 </div>
             `;
 
-            // === UPDATED 'Book Now' Button Logic for PayU ===
+            // === UPDATED 'Book Now' Button Logic ===
             document.getElementById('book-now-btn').addEventListener('click', async () => {
-                const messageEl = document.getElementById('booking-message');
-                messageEl.textContent = 'Connecting to payment gateway...';
-
-                // 1. Get all the data needed for the booking
-                const bookingTime = document.getElementById('book-time').value;
-                const customerPhone = document.getElementById('book-phone').value;
-                const bookingDetails = document.getElementById('book-details').value;
                 
+                const bookingTime = document.getElementById('book-time').value;
                 if (!bookingTime) {
                     alert('Please select a date and time.');
-                    messageEl.textContent = '';
                     return;
                 }
-
-                // 2. Send ALL data to our backend booking route
-                try {
-                    const response = await fetch('http://localhost:3000/api/bookings', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': `Bearer ${token}`
-                        },
-                        body: JSON.stringify({
-                            // Booking Details
-                            service_id: service.id,
-                            booking_time: bookingTime,
-                            customer_phone: customerPhone,
-                            booking_details: bookingDetails,
-                            // Payment Details
-                            service_price: service.price, // Send the price
-                            service_name: service.service_name // Send the service name
-                        })
-                    });
-
-                    if (!response.ok) {
-                        const err = await response.json();
-                        throw new Error(err.error || 'Server error setting up payment.');
-                    }
-                    
-                    // 3. Get the HTML form from the server
-                    const htmlForm = await response.text();
-                    
-                    // 4. A more reliable way to submit the form
-                    // This is the FIX for the blank page
-                    const formContainer = document.createElement('div');
-                    formContainer.innerHTML = htmlForm;
-                    document.body.appendChild(formContainer);
-                    const payuForm = document.forms['payuForm'];
-                    if (payuForm) {
-                        payuForm.submit(); // This will now redirect you to PayU
-                    } else {
-                        throw new Error('Could not find the payment form from the server.');
-                    }
-
-                } catch (err) {
-                    messageEl.textContent = `Error: ${err.message}`;
-                    messageEl.style.color = 'red';
-                }
+                
+                // Call the new requestBooking function
+                requestBooking(token, service.id);
             });
             // === END OF UPDATED BUTTON LOGIC ===
 

@@ -15,9 +15,10 @@ const PAYUMONEY_KEY = 'gtKFFx';
 const PAYUMONEY_SALT = '4R38IvwiV57FwVpsgOvTXBdLE4tHUXFW';
 const PAYU_URL = "https://test.payu.in/_payment"; 
 
-// === FIX 2: Add '/frontend' to your URL ===
-const FRONTEND_URL = 'http://127.0.0.1:5500/frontend'; 
-
+// This must match your "Go Live" server address
+// const FRONTEND_URL = 'http://127.0.0.1:5500'; 
+const FRONTEND_URL = 'http://127.0.0.1:5500/frontend';
+// We still need this, but it will store bookingId now
 const pendingBookings = new Map();
 
 // 2. Set up the Express app
@@ -27,16 +28,15 @@ const port = 3000;
 // 3. Set up middleware
 app.use(cors()); 
 app.use(express.json()); 
-// === FIX 1: Add this line to read data from PayU's form ===
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true })); // For PayU form responses
 
 // 4. Set up MySQL database connection
 // !! IMPORTANT: Replace with your own password and database name !!
 const db = mysql.createPool({
     host: 'localhost',
-    user: 'localservice_user', // The user you created
+    user: 'localservice_user',
     password: 'your_strong_secure_password', // <-- MAKE SURE YOU HAVE FIXED THIS
-    database: 'local_service_db' // The database you created
+    database: 'local_service_db'
 }).promise(); 
 
 // 5. Define JWT Secret Key
@@ -234,87 +234,44 @@ app.get('/api/services/my-services', auth, async (req, res) => {
     }
 });
 
-// 6. Create a new Booking (Customers Only)
+// 6. Create a new Booking Request (Customers Only)
+// === THIS ROUTE IS NOW MUCH SIMPLER ===
 app.post('/api/bookings', auth, async (req, res) => {
-    console.log("--- BOOKING ATTEMPT RECEIVED ---"); 
+    if (req.user.role !== 'customer') {
+        return res.status(403).json({ error: 'Only customers can request bookings.' });
+    }
     try {
-        console.log("USER DATA FROM TOKEN:", req.user); 
-        console.log("DATA FROM BROWSER:", req.body); 
-        
         const { 
             service_id, 
             booking_time, 
             customer_phone, 
-            booking_details, 
-            service_price, 
-            service_name 
+            booking_details
         } = req.body;
-
-        if (!service_price || !service_name) {
-            console.error("Payment failed: service_price or service_name was missing from req.body.");
-            return res.status(400).json({ error: 'Payment failed: Service data missing. Please clear your browser cache (Ctrl+Shift+R) and try again.' });
-        }
         
         const customer_id = req.user.userId;
-        const customer_name = req.user.full_name; 
-        const customer_email = req.user.email;
 
-        if (!customer_name || !customer_email) {
-             console.error("Payment failed: full_name or email missing from token. User needs to log out and log back in.");
-            return res.status(400).json({ error: 'Payment failed: User data is corrupt. Please log out, log back in, and try again.' });
+        if (!service_id || !booking_time) {
+            return res.status(400).json({ error: 'Service ID and time are required.' });
         }
-        
-        const txnid = `booking_${Date.now()}`;
-        
-        // Format amount to 2 decimal places (e.g., 5000 -> "5000.00")
-        const amount = parseFloat(service_price).toFixed(2); 
-        
-        const productinfo = service_name;
-        const firstname = customer_name;
-        const email = customer_email;
-        const phone = customer_phone || '9999999999';
-        const surl = 'http://localhost:3000/api/payment/success';
-        const furl = 'http://localhost:3000/api/payment/failure';
 
-        // Store pending booking
-        pendingBookings.set(txnid, { 
-            customer_id, 
-            service_id, 
-            booking_time, 
-            customer_phone, 
-            booking_details 
-        });
+        // Save to DB with 'pending' status
+        await db.query(
+            'INSERT INTO bookings (customer_id, service_id, booking_time, status, customer_phone, booking_details) VALUES (?, ?, ?, ?, ?, ?)',
+            [
+                customer_id, 
+                service_id, 
+                booking_time, 
+                'pending', // Default status is 'pending'
+                customer_phone, 
+                booking_details
+            ]
+        );
 
-        // --- Create the PayU HASH ---
-        const hashString = `${PAYUMONEY_KEY}|${txnid}|${amount}|${productinfo}|${firstname}|${email}|||||||||||${PAYUMONEY_SALT}`;
-        const hash = crypto.createHash('sha512').update(hashString).digest('hex');
-        console.log("Calculated Hash:", hash); 
-
-        // --- Generate the HTML Form ---
-        let htmlForm = `
-            <html>
-            <body onload="document.forms[0].submit()">
-                <form action="${PAYU_URL}" method="POST" name="payuForm">
-                    <input type="hidden" name="key" value="${PAYUMONEY_KEY}" />
-                    <input type="hidden" name="txnid" value="${txnid}" />
-                    <input type="hidden" name="amount" value="${amount}" />
-                    <input type="hidden" name="productinfo" value="${productinfo}" />
-                    <input type="hidden" name="firstname" value="${firstname}" />
-                    <input type="hidden" name="email" value="${email}" />
-                    <input type="hidden" name="phone" value="${phone}" />
-                    <input type="hidden" name="surl" value="${surl}" />
-                    <input type="hidden" name="furl" value="${furl}" />
-                    <input type="hidden" name="hash" value="${hash}" />
-                </form>
-            </body>
-            </html>
-        `;
-
-        res.send(htmlForm);
+        res.status(201).json({ message: 'Booking request sent successfully!' });
 
     } catch (err) {
-        console.error('--- BOOKING PAYMENT FAILED ---:', err);
-        res.status(500).json({ error: 'Server error while creating booking' });
+        console.error('Booking request error:', err);
+        res.status(500).json({ error: 'Server error while creating booking request' });
     }
 });
 
@@ -325,6 +282,7 @@ app.get('/api/bookings/my-bookings', auth, async (req, res) => {
     }
     try {
         const customer_id = req.user.userId;
+        // We MUST join with services to get the price and name for the "Pay Now" button
         const [bookings] = await db.query(
             `SELECT 
                 bookings.id,
@@ -480,18 +438,25 @@ app.get('/api/bookings/provider', auth, async (req, res) => {
 
     } catch (err) {
         console.error('Get provider bookings error:', err);
-        return res.status(500).json({ error: 'Server error' });
+        return res.status(500).json({ error: 'Database error' });
     }
 });
 
 // UPDATE a Booking Status (Providers Only)
+// === THIS ROUTE'S LOGIC IS UPDATED ===
 app.put('/api/bookings/status/:id', auth, async (req, res) => {
     try {
         const providerId = req.user.userId;
         const bookingId = req.params.id;
-        const { status } = req.body; 
+        const { status } = req.body; // status will be 'confirmed' or 'cancelled'
 
-        if (!['confirmed', 'cancelled'].includes(status)) {
+        let newStatus = '';
+        if (status === 'confirmed') {
+            // Provider confirms, so now customer must pay
+            newStatus = 'awaiting_payment';
+        } else if (status === 'cancelled') {
+            newStatus = 'cancelled';
+        } else {
             return res.status(400).json({ error: 'Invalid status.' });
         }
 
@@ -502,13 +467,13 @@ app.put('/api/bookings/status/:id', auth, async (req, res) => {
             WHERE b.id = ? AND s.provider_id = ?
         `;
 
-        const [result] = await db.query(sql, [status, bookingId, providerId]);
+        const [result] = await db.query(sql, [newStatus, bookingId, providerId]);
 
         if (result.affectedRows === 0) {
             return res.status(404).json({ error: 'Booking not found or you are not authorized to update it.' });
         }
 
-        res.json({ message: `Booking ${status} successfully!` });
+        res.json({ message: `Booking ${newStatus} successfully!` });
 
     } catch (err) {
         console.error('Update booking status error:', err);
@@ -516,69 +481,125 @@ app.put('/api/bookings/status/:id', auth, async (req, res) => {
     }
 });
 
-// === NEW ROUTE: Payment Failure ===
+
+// === PAYMENT ROUTES ===
+
+// === NEW ROUTE: Customer clicks "Pay Now" ===
+app.post('/api/payment/create-order/:bookingId', auth, async (req, res) => {
+    console.log("--- CREATE ORDER ATTEMPT RECEIVED ---"); 
+    try {
+        const bookingId = req.params.bookingId;
+        const customer_id = req.user.userId;
+
+        // 1. Get the booking details from the DB
+        const [bookingRows] = await db.query(
+            `SELECT b.id, s.price, s.service_name 
+             FROM bookings b 
+             JOIN services s ON b.service_id = s.id
+             WHERE b.id = ? AND b.customer_id = ? AND b.status = 'awaiting_payment'`,
+            [bookingId, customer_id]
+        );
+
+        if (bookingRows.length === 0) {
+            return res.status(404).json({ error: 'Booking not found or not awaiting payment.' });
+        }
+
+        const booking = bookingRows[0];
+        
+        // 2. Prepare data for PayU
+        const txnid = `booking_${booking.id}_${Date.now()}`;
+        const amount = parseFloat(booking.price).toFixed(2); 
+        const productinfo = booking.service_name;
+        const firstname = req.user.full_name;
+        const email = req.user.email;
+        const phone = '9999999999'; // You can get this from the booking if you stored it
+        const surl = 'http://localhost:3000/api/payment/success';
+        const furl = 'http://localhost:3000/api/payment/failure';
+
+        // 3. Store txnid -> bookingId mapping
+        pendingBookings.set(txnid, { 
+            bookingId: booking.id
+        });
+
+        // 4. Create the HASH
+        const hashString = `${PAYUMONEY_KEY}|${txnid}|${amount}|${productinfo}|${firstname}|${email}|||||||||||${PAYUMONEY_SALT}`;
+        const hash = crypto.createHash('sha512').update(hashString).digest('hex');
+
+        // 5. Send the form
+        let htmlForm = `
+            <html>
+            <body onload="document.forms[0].submit()">
+                <form action="${PAYU_URL}" method="POST" name="payuForm">
+                    <input type="hidden" name="key" value="${PAYUMONEY_KEY}" />
+                    <input type="hidden" name="txnid" value="${txnid}" />
+                    <input type="hidden" name="amount" value="${amount}" />
+                    <input type="hidden" name="productinfo" value="${productinfo}" />
+                    <input type="hidden" name="firstname" value="${firstname}" />
+                    <input type="hidden" name="email" value="${email}" />
+                    <input type="hidden" name="phone" value="${phone}" />
+                    <input type="hidden" name="surl" value="${surl}" />
+                    <input type="hidden" name="furl" value="${furl}" />
+                    <input type="hidden" name="hash" value="${hash}" />
+                </form>
+            </body>
+            </html>
+        `;
+
+        res.send(htmlForm);
+
+    } catch (err) {
+        console.error('--- CREATE ORDER FAILED ---:', err);
+        res.status(500).json({ error: 'Server error while creating payment order' });
+    }
+});
+
+
+// === Payment Failure ===
 app.post('/api/payment/failure', (req, res) => {
     const txnid = req.body.txnid;
     if (txnid) {
-        pendingBookings.delete(txnid); // Delete the failed booking
+        pendingBookings.delete(txnid); 
     }
-    // Redirect to the frontend URL
     res.redirect(`${FRONTEND_URL}/payment-failure.html`); 
 });
 
-// === NEW ROUTE: Payment Success ===
+// === Payment Success (LOGIC IS UPDATED) ===
 app.post('/api/payment/success', async (req, res) => {
     try {
         const status = req.body.status;
         const txnid = req.body.txnid;
-        const amount = parseFloat(req.body.amount).toFixed(2); // Format to "5000.00"
+        const amount = parseFloat(req.body.amount).toFixed(2); 
         const productinfo = req.body.productinfo;
         const firstname = req.body.firstname;
         const email = req.body.email;
         const receivedHash = req.body.hash;
-
-        // --- Verify the HASH ---
-        // Format is: salt|status|||||||||||email|firstname|productinfo|amount|txnid|key
         
-        // === THIS IS THE FINAL FIX (The Typo) ===
         const hashString = `${PAYUMONEY_SALT}|${status}|||||||||||${email}|${firstname}|${productinfo}|${amount}|${txnid}|${PAYUMONEY_KEY}`;
-        // === END OF FIX ===
-
         const calculatedHash = crypto.createHash('sha512').update(hashString).digest('hex');
 
         if (status !== 'success' || receivedHash !== calculatedHash) {
-            // Hash mismatch or payment failed
-            console.error("--- HASH MISMATCH ---");
-            console.log("Received Hash:", receivedHash);
-            console.log("Calculated Hash:", calculatedHash);
-            console.log("Hash String:", hashString);
-            
             pendingBookings.delete(txnid);
             return res.redirect(`${FRONTEND_URL}/payment-failure.html`);
         }
 
         // --- Payment is VERIFIED ---
         console.log("--- HASH MATCH! Payment Verified ---");
-        const bookingData = pendingBookings.get(txnid);
-        if (!bookingData) {
+        
+        // 1. Get the real booking ID from the txnid
+        const bookingInfo = pendingBookings.get(txnid);
+        if (!bookingInfo) {
             throw new Error('No pending booking found for this transaction.');
         }
 
-        // Save to DB
+        const bookingId = bookingInfo.bookingId;
+
+        // 2. Update the booking status to 'confirmed'
         await db.query(
-            'INSERT INTO bookings (customer_id, service_id, booking_time, status, customer_phone, booking_details) VALUES (?, ?, ?, ?, ?, ?)',
-            [
-                bookingData.customer_id, 
-                bookingData.service_id, 
-                bookingData.booking_time, 
-                'confirmed',
-                bookingData.customer_phone, 
-                bookingData.booking_details
-            ]
+            "UPDATE bookings SET status = 'confirmed' WHERE id = ?",
+            [bookingId]
         );
 
         pendingBookings.delete(txnid);
-        // Redirect to the frontend URL
         res.redirect(`${FRONTEND_URL}/payment-success.html`);
 
     } catch (err) {
@@ -586,6 +607,7 @@ app.post('/api/payment/success', async (req, res) => {
         res.redirect(`${FRONTEND_URL}/payment-failure.html`);
     }
 });
+
 // --- Start the server ---
 app.listen(port, () => {
     console.log(`Backend server is running on http://localhost:${port}`);
