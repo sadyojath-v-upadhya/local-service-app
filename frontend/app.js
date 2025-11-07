@@ -1,6 +1,60 @@
 // This will run when the DOM is fully loaded
 document.addEventListener("DOMContentLoaded", () => {
-    
+    function initGlobalNavbar() {
+        const userString = localStorage.getItem('user');
+        const token = localStorage.getItem('token');
+        
+        // 1. Check if user is logged in
+        if (userString && token) {
+            try {
+                const user = JSON.parse(userString);
+                
+                // 2. Try to find the navbar elements
+                const welcomeMsg = document.getElementById('welcome-message');
+                const logoutBtn = document.getElementById('logout-btn');
+
+                // 3. If they exist, update them
+                if (welcomeMsg) {
+                    welcomeMsg.textContent = `Hi, ${user.full_name}!`;
+                     // Make sure it's visible (in case you hid it in CSS)
+                    welcomeMsg.style.display = 'inline';
+                }
+                if (logoutBtn) {
+                    logoutBtn.style.display = 'inline-block';
+                    // Remove old listeners to avoid duplicates, then add new one
+                    const newLogout = logoutBtn.cloneNode(true);
+                    logoutBtn.parentNode.replaceChild(newLogout, logoutBtn);
+                    newLogout.addEventListener('click', () => {
+                        localStorage.clear();
+                        window.location.href = 'login.html';
+                    });
+                }
+
+                // 4. (Optional) Hide generic Login/Signup buttons if they exist on the same page
+                const authButtons = document.querySelector('.auth-buttons');
+                if (authButtons) {
+                     // This hides standard <a> tag login buttons if you have them mixed with the logout button
+                     const loginLinks = authButtons.querySelectorAll('a.btn');
+                     loginLinks.forEach(link => link.style.display = 'none');
+                }
+
+            } catch (e) {
+                console.error("Error parsing user data for navbar:", e);
+                // If data is corrupted, clear it
+                localStorage.clear();
+            }
+        } else {
+            // User is NOT logged in. 
+            // If you have the "Welcome/Logout" HTML on a public page, hide it.
+            const welcomeMsg = document.getElementById('welcome-message');
+            const logoutBtn = document.getElementById('logout-btn');
+            if (welcomeMsg) welcomeMsg.style.display = 'none';
+            if (logoutBtn) logoutBtn.style.display = 'none';
+        }
+    }
+
+    // === CALL IT IMMEDIATELY ===
+    initGlobalNavbar();
     // This cache will hold service data for the edit modal
     let myServicesCache = []; 
 
@@ -8,7 +62,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const serviceTypeMap = {
         'Purohit': 'https://images.unsplash.com/photo-1625072290979-cac544181be8?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8cG9vamF8ZW58MHx8MHx8fDA%3D&auto=format&fit=crop&q=60&w=600',
         'Photography': 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        'Videography': 'https://images.unsplash.com/photo-1575424911295-3c12a7647c21?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+        'Videography': 'https://images.unsplash.com/photo-1728415878898-0f03fdb9201e?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8OHx8dmlkZW9ncmFwaHl8ZW58MHx8MHx8fDA%3D&auto=format&fit=crop&q=60&w=600',
         'Catering': 'https://images.unsplash.com/photo-1485962398705-ef6a13c41e8f?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8NTF8fGZvb2R8ZW58MHx8MHx8fDA%3D&auto=format&fit=crop&q=60&w=600',
         'DJ Services': 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         'House Cleaning': 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
@@ -16,13 +70,13 @@ document.addEventListener("DOMContentLoaded", () => {
         'Security Guard': 'https://images.unsplash.com/photo-1596496093408-5f04a8e411b9?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         'Pet Sitting': 'https://images.unsplash.com/photo-1533738363-b7f9aef128ce?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         'Personal Chef': 'https://images.unsplash.com/photo-1620921098691-04e8d8938e3e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        'House Relocation Service': 'https://images.unsplash.com/photo-1593697909683-de8f5018f48b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+        'House Relocation Service': 'https://images.unsplash.com/photo-1742858492775-8f58f645aa12?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8M3x8aG91c2UlMjBtb3Zpbmd8ZW58MHx8MHx8fDA%3D&auto=format&fit=crop&q=60&w=600',
         'Junk Removal': 'https://images.unsplash.com/photo-1604116068223-f3d9a9d7b409?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        'Furniture Delivery': 'https://images.unsplash.com/photo-1587588787426-520e5a6f3b69?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        'Packing Services': 'https://images.unsplash.com/photo-1566576721346-d4a3b4d30954?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+        'Furniture Delivery': 'https://plus.unsplash.com/premium_photo-1676968002512-3eac82b1d847?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mzd8fGZ1cm5pdHVyZSUyMGRlbGl2ZXl8ZW58MHx8MHx8fDA%3D&auto=format&fit=crop&q=60&w=600',
+        'Packing Services': 'https://images.unsplash.com/photo-1595246140625-573b715d11dc?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mzl8fHBhY2thZ2luZ3xlbnwwfHwwfHx8MA%3D%3D&auto=format&fit=crop&q=60&w=600',
         'Math Tutoring': 'https://images.unsplash.com/photo-1509228468518-180dd4864904?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        'Language Lessons': 'https://images.unsplash.com/photo-1524578271613-d550eace3c96?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
-        'Music Lessons': 'https://images.unsplash.com/photo-1520523839592-bd5ba6a94356?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
+        'Language Lessons': 'https://images.unsplash.com/photo-1673515334669-1e445e4f4c3f?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8NHx8bGFuZ3VhZ2UlMjBsZWFybmluZ3xlbnwwfHwwfHx8MA%3D%3D&auto=format&fit=crop&q=60&w=600',
+        'Music Lessons': 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8M3x8bXVzaWMlMjBjbGFzc3xlbnwwfHwwfHx8MA%3D%3D&auto=format&fit=crop&q=60&w=600',
         'Fitness Training': 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         'Coding Lessons': 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
         'Plumbing': 'https://images.unsplash.com/photo-1542013936693-884638332A61?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=400',
@@ -422,11 +476,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // --- (NEW) CUSTOMER FUNCTION: Set up "Pay Now" Buttons ---
     function setupPayNowButtons(token) {
-        const listEl = document.getElementById('my-bookings-list');
-        if (!listEl) return;
+        // We now attach the listener to the table body
+        const tbody = document.getElementById('my-bookings-tbody');
+        if (!tbody) return;
 
-        // Use event delegation to listen for clicks on future buttons
-        listEl.addEventListener('click', (event) => {
+        tbody.addEventListener('click', (event) => {
             if (event.target.classList.contains('pay-now-btn')) {
                 const bookingId = event.target.dataset.id;
                 if (confirm('You will be redirected to PayU to complete your payment.')) {
@@ -439,11 +493,11 @@ document.addEventListener("DOMContentLoaded", () => {
     // --- CUSTOMER FUNCTION: Fetch Customer's Own Bookings ---
     // === THIS FUNCTION IS UPDATED ===
     async function fetchMyBookings(token) {
-        const listEl = document.getElementById('my-bookings-list');
-        if (!listEl) return; 
-        listEl.innerHTML = '<p>Loading your bookings...</p>';
+        const tbody = document.getElementById('my-bookings-tbody');
+        if (!tbody) return; 
         
-        // This map makes statuses user-friendly
+        tbody.innerHTML = '<tr><td colspan="6">Loading your bookings...</td></tr>';
+        
         const statusMap = {
             'pending': 'Awaiting Provider Confirmation',
             'awaiting_payment': 'Awaiting Your Payment',
@@ -461,37 +515,34 @@ document.addEventListener("DOMContentLoaded", () => {
             const bookings = await response.json();
             
             if (bookings.length === 0) {
-                listEl.innerHTML = '<p>You have no bookings.</p>';
+                tbody.innerHTML = '<tr><td colspan="6">You have no bookings yet.</td></tr>';
                 return;
             }
-            listEl.innerHTML = ''; 
+            tbody.innerHTML = ''; 
             
             bookings.forEach(booking => {
-                const bookingEl = document.createElement('div');
-                bookingEl.className = 'service-item';
+                const row = document.createElement('tr');
                 const bookingDate = new Date(booking.booking_time).toLocaleString();
-                
-                // Get the friendly status message
                 const friendlyStatus = statusMap[booking.status] || booking.status;
                 
-                // --- ADDED PAYMENT BUTTON LOGIC ---
-                let payButtonHtml = '';
+                let actionHtml = '-';
                 if (booking.status === 'awaiting_payment') {
-                    payButtonHtml = `<button class="btn btn-primary pay-now-btn" data-id="${booking.id}">Pay Now (Rs${booking.price})</button>`;
+                    // Added 'btn-small' to make it fit better in a table
+                    actionHtml = `<button class="btn btn-primary btn-small pay-now-btn" data-id="${booking.id}">Pay Now</button>`;
                 }
                 
-                bookingEl.innerHTML = `
-                    <h4>${booking.service_name}</h4>
-                    <p><b>Provider:</b> ${booking.provider_name}</p>
-                    <p><b>Status:</b> <span class="status-${booking.status}">${friendlyStatus}</span></p>
-                    <p><b>Time:</b> ${bookingDate}</p>
-                    <p><b>Price:</b> Rs${booking.price}</p>
-                    ${payButtonHtml} 
+                row.innerHTML = `
+                    <td><strong>${booking.service_name}</strong></td>
+                    <td>${booking.provider_name}</td>
+                    <td>${bookingDate}</td>
+                    <td>Rs${booking.price}</td>
+                    <td><span class="status-badge status-${booking.status}">${friendlyStatus}</span></td>
+                    <td>${actionHtml}</td>
                 `;
-                listEl.appendChild(bookingEl);
+                tbody.appendChild(row);
             });
         } catch (err) {
-            listEl.innerHTML = `<p style="color: red;">Error: ${err.message}</p>`;
+            tbody.innerHTML = `<tr><td colspan="6" style="color: red;">Error: ${err.message}</td></tr>`;
         }
     }
 
@@ -928,60 +979,71 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // --- (NEW) PROVIDER FUNCTION: Fetch Provider's Bookings ---
     async function fetchMyProviderBookings(token) {
-        const listEl = document.getElementById('provider-bookings-list');
-        if (!listEl) return;
-        listEl.innerHTML = '<p>Loading your bookings...</p>';
+        const tbody = document.getElementById('provider-bookings-tbody');
+        if (!tbody) return;
+
+        tbody.innerHTML = '<tr><td colspan="6">Loading bookings...</td></tr>';
+
         try {
             const response = await fetch('http://localhost:3000/api/bookings/provider', {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
             if (!response.ok) {
-                const err = await response.json();
-                throw new Error(err.error || 'Failed to fetch bookings');
+                throw new Error('Failed to fetch bookings');
             }
             const bookings = await response.json();
+            
             if (bookings.length === 0) {
-                listEl.innerHTML = '<p>You have no bookings yet.</p>';
+                tbody.innerHTML = '<tr><td colspan="6">No bookings received yet.</td></tr>';
                 return;
             }
-            listEl.innerHTML = ''; 
+            
+            tbody.innerHTML = ''; // Clear loading message
+            
             bookings.forEach(booking => {
-                const bookingEl = document.createElement('div');
-                bookingEl.className = 'service-item'; 
+                const row = document.createElement('tr');
                 const bookingDate = new Date(booking.booking_time).toLocaleString();
-
-                bookingEl.innerHTML = `
-                    <div class="service-card-body">
-                        <h4>${booking.service_name}</h4>
-                        <p><strong>Customer:</strong> ${booking.customer_name} (${booking.customer_email})</p>
-                        <p><strong>Customer Phone:</strong> ${booking.customer_phone || 'Not provided'}</p>
-                        <p><strong>Time:</strong> ${bookingDate}</p>
-                        <p><strong>Status:</strong> <span class="status-${booking.status}">${booking.status}</span></p>
-                        <p><strong>Details:</strong> ${booking.booking_details || 'No details'}</p>
-                        
-                        ${booking.status === 'pending' ? `
-                        <div class="service-card-actions">
-                            <button class="btn-icon btn-confirm" data-id="${booking.id}">Confirm</button>
-                            <button class="btn-icon btn-cancel" data-id="${booking.id}">Cancel</button>
+                
+                // Create action buttons only if status is 'pending'
+                let actionButtons = '-';
+                if (booking.status === 'pending') {
+                    actionButtons = `
+                        <div class="action-buttons">
+                            <button class="btn-small btn-confirm" data-id="${booking.id}">Confirm</button>
+                            <button class="btn-small btn-cancel" data-id="${booking.id}">Cancel</button>
                         </div>
-                        ` : ''}
-                    </div>
+                    `;
+                }
+
+                row.innerHTML = `
+                    <td><strong>${booking.service_name}</strong></td>
+                    <td>
+                        ${booking.customer_name}<br>
+                        <small>📞 ${booking.customer_phone || 'N/A'}</small><br>
+                        <small>✉️ ${booking.customer_email}</small>
+                    </td>
+                    <td>${bookingDate}</td>
+                    <td>${booking.booking_details || 'No details provided'}</td>
+                    <td><span class="status-badge status-${booking.status}">${booking.status.replace('_', ' ')}</span></td>
+                    <td>${actionButtons}</td>
                 `;
-                listEl.appendChild(bookingEl);
+                tbody.appendChild(row);
             });
         } catch (err) {
-            listEl.innerHTML = `<p style="color:red;">Error: ${err.message}</p>`;
+            tbody.innerHTML = `<tr><td colspan="6" style="color:red;">Error: ${err.message}</td></tr>`;
         }
     }
 
     // --- (NEW) PROVIDER FUNCTION: Handle Confirm/Cancel Bookings ---
     function setupBookingActions(token) {
-        const listEl = document.getElementById('provider-bookings-list');
-        if (!listEl) return;
+        // We attach the listener to the TABLE BODY now
+        const tbody = document.getElementById('provider-bookings-tbody');
+        if (!tbody) return;
 
-        listEl.addEventListener('click', async (event) => {
+        tbody.addEventListener('click', async (event) => {
             const button = event.target;
             let newStatus = '';
+            
             if (button.classList.contains('btn-confirm')) {
                 newStatus = 'confirmed';
             } else if (button.classList.contains('btn-cancel')) {
@@ -991,7 +1053,12 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             const bookingId = button.dataset.id;
-            if (confirm(`Are you sure you want to ${newStatus} this booking?`)) {
+            // Message explains that confirming leads to customer payment
+            const confirmMsg = newStatus === 'confirmed' 
+                ? "Confirm this booking? The customer will be notified to pay." 
+                : "Are you sure you want to cancel this booking?";
+
+            if (confirm(confirmMsg)) {
                 try {
                     const response = await fetch(`http://localhost:3000/api/bookings/status/${bookingId}`, {
                         method: 'PUT',
@@ -1001,12 +1068,13 @@ document.addEventListener("DOMContentLoaded", () => {
                         },
                         body: JSON.stringify({ status: newStatus })
                     });
-                    const result = await response.json();
+                    
                     if (!response.ok) {
-                        throw new Error(result.error || 'Failed to update status');
+                        throw new Error('Failed to update status');
                     }
-                    alert(`Booking ${newStatus} successfully!`);
-                    fetchMyProviderBookings(token);
+                    
+                    alert('Booking status updated!');
+                    fetchMyProviderBookings(token); // Refresh the table
                 } catch (err) {
                     alert(`Error: ${err.message}`);
                 }

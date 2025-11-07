@@ -37,7 +37,7 @@
                         <textarea id="description" rows="3"></textarea>
                     </div>
                     <div class="form-group">
-                        <label for="price">Price:</label>
+                        <label for="price">Price (Rs):</label>
                         <input type="number" id="price" step="1" required>
                     </div>
                     <div class="form-group">
@@ -51,7 +51,6 @@
                             <option value="home-maintenance">Home Maintenance</option>
                         </select>
                     </div>
-
                     <div class="form-group">
                         <label for="phone_number">Contact Phone:</label>
                         <input type="tel" id="phone_number" placeholder="e.g., 9876543210" required>
@@ -62,7 +61,7 @@
                             <option value="">-- Select a category first --</option>
                         </select>
                     </div>
-                    <button type="submit">Create Service</button>
+                    <button type="submit" class="btn btn-primary">Create Service</button>
                     <p id="service-message"></p>
                 </form>
             </div>
@@ -73,12 +72,26 @@
                     </div>
             </div>
 
-            <div class="dashboard-card">
-                <h3>My Bookings</h3>
-                <div id="provider-bookings-list">
-                    </div>
+            <div class="dashboard-card full-width">
+                <h3>Incoming Bookings</h3>
+                <div class="table-container">
+                    <table class="styled-table">
+                        <thead>
+                            <tr>
+                                <th>Service</th>
+                                <th>Customer Details</th>
+                                <th>Date & Time</th>
+                                <th>Notes</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="provider-bookings-tbody">
+                            </tbody>
+                    </table>
+                </div>
             </div>
-        </div>
+            </div>
     </main>
 
     <div id="edit-modal-backdrop" class="modal-backdrop" style="display: none;"></div>
@@ -101,7 +114,7 @@
                         <textarea id="edit-description" rows="3"></textarea>
                     </div>
                     <div class="form-group">
-                        <label for="edit-price">Price ($):</label>
+                        <label for="edit-price">Price (Rs):</label>
                         <input type="number" id="edit-price" step="0.01" required>
                     </div>
                     <div class="form-group">
@@ -115,7 +128,6 @@
                             <option value="home-maintenance">Home Maintenance</option>
                         </select>
                     </div>
-
                     <div class="form-group">
                         <label for="edit-phone-number">Contact Phone:</label>
                         <input type="tel" id="edit-phone-number" required>
