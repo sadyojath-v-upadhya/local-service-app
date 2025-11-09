@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ServiceApp - Find Local Services</title>
+    <title>ServiceApp - Expert Help, Right Next Door</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,59 +12,87 @@
         <div class="nav-container container">
             <a href="index.html" class="logo">ServiceApp</a>
             
-            <div class="search-bar">
-                <input type="search" placeholder="What are you looking for?">
-                <button type="submit">Search</button>
-            </div>
-
-            <div class="nav-links">
-                <a href="index.html">Home</a>
-                <a href="login.html">Bookings</a>
+            <div class="nav-links" style="margin-left: auto;"> <a href="index.html">Home</a>
+                <a href="login.html" id="nav-bookings-link">Bookings</a>
             </div>
 
             <div class="auth-buttons">
                 <a href="login.html" class="btn btn-secondary">Login</a>
                 <a href="register.html" class="btn btn-primary">Sign Up</a>
             </div>
+             <span id="welcome-message" class="nav-welcome" style="display: none;"></span>
+             <button id="logout-btn" class="btn btn-danger" style="display: none;">Logout</button>
         </div>
     </nav>
 
     <main>
         <section class="hero">
             <div class="container hero-content">
-                <h1>Find & Book Local Services</h1>
-                <p class="subtitle">The easiest way to get help from trusted local professionals.</p>
-                <img src="https://images.unsplash.com/photo-1581578731548-c64695cc6952?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3wzNjAzNTV8MHwxfGFsbHx8fHx8fHx8fDE3MzAyNjc5MDF8&ixlib=rb-4.0.3&q=80&w=1080" alt="Hero Image of a clean home">
+                <h1>Your Local Experts, <br>On Demand.</h1>
+                <p class="subtitle">From home repairs to event planning, find trusted professionals in your area with just a few clicks.</p>
+                <div class="hero-buttons">
+                    <a href="#categories" class="btn btn-primary">Browse Services</a>
+                    <a href="register.html" class="btn btn-secondary">Become a Provider</a>
+                </div>
             </div>
         </section>
 
-        <section class="services-preview container">
-            <h2>Featured Services</h2>
-            <div class="service-grid">
-                <div class="service-item">
-                    <h4>Home Cleaning</h4>
-                    <p>Professional deep cleaning for your home, from top to bottom.</p>
-                    <p class="service-provider">Jane's Cleaners</p>
-                </div>
-                <div class="service-item">
-                    <h4>Plumbing</h4>
-                    <p>Fix leaks, clogs, and more. 24/7 emergency service available.</p>
-                    <p class="service-provider">Pete's Plumbing</p>
-                </div>
-                <div class="service-item">
-                    <h4>Personal Tutoring</h4>
-                    <p>Math, Science, and English lessons from certified tutors.</p>
-                    <p class="service-provider">SmartTutors</p>
-                </div>
+        <section id="categories" class="categories-section container">
+            <h2 class="section-title" style="text-align: center;">Explore Our Services</h2>
+            <p class="section-subtitle" style="text-align: center; margin-bottom: 3rem;">Everything you need for your home and life.</p>
+            
+            <div class="home-category-grid">
+                
+                <a href="servicetypes.html?category=home-maintenance" class="home-category-card">
+                    <img src="https://images.unsplash.com/photo-1581578731548-c64695cc6952?w=500&auto=format&fit=crop&q=60" alt="Home Maintenance">
+                    <div class="home-category-info">
+                        <h3>Home Maintenance</h3>
+                        <p>Plumbers, electricians, painters, and general repair experts to keep your home in top shape.</p>
+                    </div>
+                </a>
+
+                <a href="servicetypes.html?category=event-lifestyle" class="home-category-card">
+                    <img src="https://images.unsplash.com/photo-1464047736614-af63643285bf?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8MTV8fGV2ZW50fGVufDB8fDB8fHww&auto=format&fit=crop&q=60&w=600" alt="Events">
+                    <div class="home-category-info">
+                        <h3>Event & Lifestyle</h3>
+                        <p>Make your celebrations memorable with our photographers, caterers, DJs, and purohits.</p>
+                    </div>
+                </a>
+
+                 <a href="servicetypes.html?category=education-training" class="home-category-card">
+                    <img src="https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=500&auto=format&fit=crop&q=60" alt="Education">
+                    <div class="home-category-info">
+                        <h3>Education & Training</h3>
+                        <p>Unlock your potential with private tutors for academics, music, coding, and fitness.</p>
+                    </div>
+                </a>
+
+                <a href="servicetypes.html?category=home-assistance" class="home-category-card">
+                    <img src="https://images.unsplash.com/photo-1583847268964-b28dc8f51f92?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxzZWFyY2h8Mnx8SG9tZXxlbnwwfHwwfHx8MA%3D%3D&auto=format&fit=crop&q=60&w=600" alt="Home Assistance">
+                    <div class="home-category-info">
+                        <h3>Home Assistance</h3>
+                        <p>Reliable help for your daily needs, including cleaning, childcare, cooking, and pet sitting.</p>
+                    </div>
+                </a>
+
+                <a href="servicetypes.html?category=moving-delivery" class="home-category-card">
+                    <img src="https://images.unsplash.com/photo-1600518464441-9154a4dea21b?w=500&auto=format&fit=crop&q=60" alt="Moving">
+                    <div class="home-category-info">
+                        <h3>Moving & Delivery</h3>
+                        <p>Stress-free relocation services, furniture transport, and efficient junk removal.</p>
+                    </div>
+                </a>
+
             </div>
         </section>
     </main>
 
     <footer class="footer">
         <div class="container">
-            <p>&copy; 2025 ServiceApp. All rights reserved.</p>
-            </div>
+            <p>&copy; 2025 ServiceApp. Built for local communities.</p>
+        </div>
     </footer>
 
+    <script src="app.js"></script>
 </body>
 </html>

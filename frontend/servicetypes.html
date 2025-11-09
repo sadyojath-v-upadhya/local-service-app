@@ -10,18 +10,17 @@
     <nav class="navbar">
         <div class="nav-container container">
             <a href="index.html" class="logo">ServiceApp</a>
-            <div class="search-bar">
-                <input type="search" placeholder="What are you looking for?">
-                <button type="submit">Search</button>
+            
+            <div class="nav-links" style="margin-left: auto;"> <a href="index.html">Home</a>
+                <a href="login.html" id="nav-bookings-link">Bookings</a>
             </div>
-            <div class="nav-links">
-                <a href="index.html">Home</a>
-                <a href="customer_dashboard.html">Bookings</a>
-            </div>
+
             <div class="auth-buttons">
-                <span id="welcome-message" class="nav-welcome">Welcome!</span>
-                <button id="logout-btn" class="btn btn-primary">Logout</button>
+                <a href="login.html" class="btn btn-secondary">Login</a>
+                <a href="register.html" class="btn btn-primary">Sign Up</a>
             </div>
+             <span id="welcome-message" class="nav-welcome" style="display: none;"></span>
+             <button id="logout-btn" class="btn btn-danger" style="display: none;">Logout</button>
         </div>
     </nav>
     <h1 id="servicetype-page-title">Service Types</h1>
