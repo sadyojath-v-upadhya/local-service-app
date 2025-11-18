@@ -1,11 +1,3 @@
-// ================================================================
-// MERGED & OPTIMIZED server.js
-// - Combines best parts of both versions
-// - Keeps dynamic pricing (agreed_price) + strict validations
-// - Solid booking status flow: pending → awaiting_payment → confirmed/cancelled
-// - PayU (Test) integration with hash verification
-// - Environment-variable friendly (with sensible fallbacks)
-// ================================================================
 
 // --- 1) Imports ---
 const express = require('express');
@@ -16,11 +8,8 @@ const jwt = require('jsonwebtoken');
 const path = require('path');
 const crypto = require('crypto');
 
-// If you have dotenv installed, uncomment:
-// require('dotenv').config();
-
 // --- 2) Middleware imports ---
-const auth = require('./middleware/auth'); // expects to verify JWT using same secret below
+const auth = require('./middleware/auth'); 
 const adminAuth = require('./middleware/adminAuth');
 
 // --- 3) Configuration (env-first with safe fallbacks) ---
@@ -375,6 +364,34 @@ app.put('/api/bookings/status/:id', auth, async (req, res) => {
     res.status(500).json({ error: 'Database error' });
   }
 });
+app.get('/api/bookings/:id', auth, async (req, res) => {
+    try {
+        const bookingId = req.params.id;
+
+        const [rows] = await db.query(
+            `SELECT b.*, 
+                    s.service_name, s.price AS base_price,
+                    p.full_name AS provider_name,
+                    c.full_name AS customer_name, c.email AS customer_email
+             FROM bookings b
+             JOIN services s ON b.service_id = s.id
+             JOIN users p ON s.provider_id = p.id
+             JOIN users c ON b.customer_id = c.id
+             WHERE b.id = ?`,
+            [bookingId]
+        );
+
+        if (rows.length === 0) {
+            return res.status(404).json({ error: "Booking not found" });
+        }
+
+        res.json(rows[0]);
+    } catch (err) {
+        console.error(err);
+        res.status(500).json({ error: "Server error" });
+    }
+});
+
 
 // ================================================================
 // PAYMENTS (PayU Test)
@@ -445,41 +462,131 @@ app.post('/api/payment/create-order/:bookingId', auth, async (req, res) => {
 });
 
 // PayU success POST callback → verify hash → mark booking CONFIRMED → redirect to frontend
+// PayU success POST callback
 app.post('/api/payment/success', async (req, res) => {
   try {
     const { status, txnid, amount, productinfo, firstname, email, hash: receivedHash } = req.body;
 
-    // Build reverse hash to verify origin (per docs)
     const verifyString = `${PAYUMONEY_SALT}|${status}|||||||||||${email}|${firstname}|${productinfo}|${amount}|${txnid}|${PAYUMONEY_KEY}`;
     const calculatedHash = crypto.createHash('sha512').update(verifyString).digest('hex');
 
     if (status !== 'success' || receivedHash !== calculatedHash) {
-      console.error('PayU hash mismatch or non-success status');
       if (txnid) pendingBookings.delete(txnid);
       return res.redirect(`${FRONTEND_URL}/payment-failure.html`);
     }
 
     const entry = pendingBookings.get(txnid);
     if (!entry) {
-      console.error('No pending booking mapping for txn:', txnid);
       return res.redirect(`${FRONTEND_URL}/payment-failure.html`);
     }
 
-    // Optional: compare expected amount to ensure amounts match
-    if (entry.amount && Number(entry.amount) !== Number(amount)) {
-      console.warn('Amount mismatch: expected', entry.amount, 'got', amount);
-      // You can choose to fail here; we proceed but log in test env
-    }
+    const bookingId = entry.bookingId;
 
-    await db.query('UPDATE bookings SET status = ? WHERE id = ?', [BOOKING_STATUS.CONFIRMED, entry.bookingId]);
+    // ---------------------------------
+    // ❗ Update booking as CONFIRMED
+    // ---------------------------------
+    await db.query(
+      'UPDATE bookings SET status = ? WHERE id = ?',
+      [BOOKING_STATUS.CONFIRMED, bookingId]
+    );
 
     pendingBookings.delete(txnid);
-    res.redirect(`${FRONTEND_URL}/payment-success.html`);
+
+    // ---------------------------------
+    // 🧾 Generate PDF Receipt
+    // ---------------------------------
+    const PDFDocument = require("pdfkit");
+    const fs = require("fs");
+    const receiptPath = path.join(__dirname, 'receipts', `receipt-${bookingId}.pdf`);
+
+    const doc = new PDFDocument();
+    doc.pipe(fs.createWriteStream(receiptPath));
+
+    doc.fontSize(26).text("Payment Receipt", { align: "center" });
+    doc.moveDown();
+
+    doc.fontSize(14).text(`Booking ID: ${bookingId}`);
+    doc.text(`Transaction ID: ${txnid}`);
+    doc.text(`Amount Paid: Rs${amount}`);
+    doc.text(`Service: ${productinfo}`);
+    doc.text(`Customer Name: ${firstname}`);
+    doc.text(`Customer Email: ${email}`);
+    doc.text(`Date: ${new Date().toLocaleString()}`);
+
+    doc.moveDown();
+    doc.text("Thank you for using our service!", { align: "center" });
+
+    doc.end();
+
+    // ---------------------------------
+    // Redirect user to success page with booking ID
+    // ---------------------------------
+    res.redirect(`${FRONTEND_URL}/payment-success.html?bookingId=${bookingId}`);
+
   } catch (err) {
     console.error('Payment success handler error:', err);
     res.redirect(`${FRONTEND_URL}/payment-failure.html`);
   }
 });
+
+const PDFDocument = require('pdfkit');
+
+app.get('/api/payment/receipt/:bookingId', auth, async (req, res) => {
+  try {
+    const bookingId = req.params.bookingId;
+
+    // Fetch booking details
+    const [rows] = await db.query(
+      `SELECT 
+         b.id, b.booking_time, b.agreed_price, b.booking_details,
+         s.service_name, s.price AS base_price,
+         c.full_name AS customer_name, c.email AS customer_email,
+         p.full_name AS provider_name
+       FROM bookings b
+       JOIN services s ON b.service_id = s.id
+       JOIN users c ON b.customer_id = c.id
+       JOIN users p ON s.provider_id = p.id
+       WHERE b.id = ? AND b.status = 'confirmed'`,
+      [bookingId]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({ error: "Booking not found or not confirmed." });
+    }
+
+    const booking = rows[0];
+    const amount = booking.agreed_price ?? booking.base_price;
+
+    // Prepare the PDF stream
+    const doc = new PDFDocument();
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename=receipt-${bookingId}.pdf`);
+
+    doc.pipe(res);
+
+    // --- PDF CONTENT ---
+    doc.fontSize(22).text("Service Booking Payment Receipt", { align: "center" });
+    doc.moveDown();
+
+    doc.fontSize(14).text(`Booking ID: ${booking.id}`);
+    doc.text(`Customer: ${booking.customer_name}`);
+    doc.text(`Email: ${booking.customer_email}`);
+    doc.text(`Provider: ${booking.provider_name}`);
+    doc.text(`Service: ${booking.service_name}`);
+    doc.text(`Booking Time: ${new Date(booking.booking_time).toLocaleString()}`);
+    doc.text(`Amount Paid: Rs ${amount}`);
+    doc.text(`Details: ${booking.booking_details || 'N/A'}`);
+
+    doc.end();
+
+  } catch (err) {
+    console.error("Receipt generation error:", err);
+    res.status(500).json({ error: "Server error while generating receipt" });
+  }
+});
+
+
 
 // PayU failure POST callback → clean pending map → redirect
 app.post('/api/payment/failure', (req, res) => {

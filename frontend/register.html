@@ -11,13 +11,20 @@
         <h2>Create an Account</h2>
         <form id="register-form">
             <div class="form-group">
-                <label for="full_name">Full Name:</label>
-                <input type="text" id="full_name" name="full_name" required>
-            </div>
-            <div class="form-group">
-                <label for="email">Email:</label>
-                <input type="email" id="email" name="email" required>
-            </div>
+    <label for="full_name">Full Name:</label>
+    <input type="text" id="full_name" name="full_name" 
+           pattern="[A-Za-z ]+" 
+           title="Name must contain only alphabets" 
+           required>
+</div>
+
+<div class="form-group">
+    <label for="email">Email:</label>
+    <input type="email" id="email" name="email"
+           pattern="^[a-zA-Z0-9._%+-]+@(gmail\.com|outlook\.com|yahoo\.com|acharya\.ac\.in)$"
+           title="Email must be gmail.com, outlook.com, or yahoo.com"
+           required>
+</div>
             <div class="form-group">
                 <label for="password">Password:</label>
                 <input type="password" id="password" name="password" required>

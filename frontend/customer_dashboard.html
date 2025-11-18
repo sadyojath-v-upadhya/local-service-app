@@ -73,21 +73,39 @@
                 <div class="table-container">
                     <table class="styled-table">
                         <thead>
-                            <tr>
-                                <th>Service</th>
-                                <th>Provider</th>
-                                <th>Date & Time</th>
-                                <th>Price</th>
-                                <th>Status</th>
-                                <th>Action</th>
-                            </tr>
-                        </thead>
+    <tr>
+        <th>Service</th>
+        <th>Provider</th>
+        <th>Date & Time</th>
+        <th>Price</th>
+        <th>Status</th>
+        <th>Pay</th>
+        <th>Details</th>
+    </tr>
+</thead>
+
                         <tbody id="my-bookings-tbody">
                             </tbody>
                     </table>
                 </div>
             </div>
         </div>
+        <!-- Booking Details Modal -->
+<div id="detailsModal" class="modal-overlay">
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeBookingDetails()">&times;</span>
+
+        <h2>Booking Details</h2>
+        <div id="details-body">
+            <!-- Dynamic Content Loads Here -->
+        </div>
+        <button id="download-receipt-btn" class="btn btn-primary" style="margin-top: 20px;">
+    Download Receipt
+</button>
+
+    </div>
+</div>
+
     </main>
     
     <script src="app.js"></script>

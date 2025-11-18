@@ -7,13 +7,61 @@
     <style>
         .status-container { text-align: center; padding: 4rem; }
         .status-container h1 { color: #28a745; }
+        .btn { padding: 10px 18px; background: #007bff; color: #fff; border-radius: 8px; text-decoration: none; }
     </style>
 </head>
 <body>
     <div class="status-container">
         <h1>Payment Successful!</h1>
         <p>Your booking has been confirmed.</p>
-        <a href="customer_dashboard.html" class="btn btn-primary">Go to My Bookings</a>
+
+        <button id="downloadReceipt" class="btn">Download Receipt</button>
+        <br><br>
+        <a href="customer_dashboard.html" class="btn">Go to My Bookings</a>
     </div>
+
+    <script>
+    const params = new URLSearchParams(window.location.search);
+    const bookingId = params.get("bookingId");
+
+    document.getElementById("downloadReceipt").onclick = async () => {
+        const token = localStorage.getItem("token");
+        if (!token) {
+            alert("You must be logged in to download the receipt.");
+            return;
+        }
+
+        try {
+            const res = await fetch(`http://localhost:3000/api/payment/receipt/${bookingId}`, {
+                method: "GET",
+                headers: {
+                    "Authorization": `Bearer ${token}`
+                }
+            });
+
+            if (!res.ok) {
+                const err = await res.json();
+                alert("Error: " + err.error);
+                return;
+            }
+
+            const blob = await res.blob();
+            const url = window.URL.createObjectURL(blob);
+
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `receipt-${bookingId}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+
+            window.URL.revokeObjectURL(url);
+
+        } catch (err) {
+            alert("Download failed: " + err.message);
+        }
+    };
+</script>
+
 </body>
 </html>

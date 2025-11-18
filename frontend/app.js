@@ -99,41 +99,71 @@ document.addEventListener("DOMContentLoaded", () => {
  
     // --- PART 1: REGISTRATION LOGIC ---
     const registerForm = document.getElementById("register-form");
-    if (registerForm) {
-        registerForm.addEventListener("submit", async (event) => {
-            event.preventDefault(); 
-            const messageEl = document.getElementById("message");
-            messageEl.textContent = ''; 
 
-            const fullName = document.getElementById("full_name").value;
-            const email = document.getElementById("email").value;
-            const password = document.getElementById("password").value;
-            const role = document.querySelector('input[name="role"]:checked').value;
+if (registerForm) {
+    registerForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const messageEl = document.getElementById("message");
+        messageEl.textContent = '';
 
-            const formData = { full_name: fullName, email: email, password: password, role: role };
+        const fullName = document.getElementById("full_name").value.trim();
+        const email = document.getElementById("email").value.trim();
+        const password = document.getElementById("password").value;
+        const role = document.querySelector('input[name="role"]:checked').value;
 
-            try {
-                const response = await fetch('http://localhost:3000/api/register', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(formData)
-                });
-                const result = await response.json();
-                if (response.ok) {
-                    messageEl.textContent = "Registration successful! Redirecting to login...";
-                    messageEl.style.color = 'green';
-                    setTimeout(() => { window.location.href = 'login.html'; }, 2000);
-                } else {
-                    messageEl.textContent = `Error: ${result.error}`;
-                    messageEl.style.color = 'red';
-                }
-            } catch (err) {
-                console.error('Registration failed:', err);
-                messageEl.textContent = 'A network error occurred. Please try again.';
+        // -----------------------------
+        // 1. FULL NAME VALIDATION
+        // -----------------------------
+        const nameRegex = /^[A-Za-z ]+$/;
+        if (!nameRegex.test(fullName)) {
+            messageEl.textContent = "Full Name must contain only alphabets.";
+            messageEl.style.color = "red";
+            return;
+        }
+
+        // -----------------------------
+        // 2. EMAIL VALIDATION
+        // -----------------------------
+        const emailRegex = /^[a-zA-Z0-9._%+-]+@(gmail\.com|outlook\.com|yahoo\.com|acharya\.ac\.in)$/;
+
+        if (!emailRegex.test(email)) {
+            messageEl.textContent =
+                "Enter a valid email (gmail.com, outlook.com, yahoo.com, acharya.ac.in).";
+            messageEl.style.color = "red";
+            return;
+        }
+
+        // -----------------------------
+        // Continue with normal flow
+        // -----------------------------
+        const formData = { full_name: fullName, email, password, role };
+
+        try {
+            const response = await fetch('http://localhost:3000/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(formData)
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                messageEl.textContent = "Registration successful! Redirecting to login...";
+                messageEl.style.color = 'green';
+                setTimeout(() => { window.location.href = 'login.html'; }, 2000);
+            } else {
+                messageEl.textContent = `Error: ${result.error}`;
                 messageEl.style.color = 'red';
             }
-        });
-    }
+
+        } catch (err) {
+            console.error('Registration failed:', err);
+            messageEl.textContent = 'A network error occurred. Please try again.';
+            messageEl.style.color = 'red';
+        }
+    });
+}
+
 
     // --- PART 2: LOGIN LOGIC ---
     const loginForm = document.getElementById("login-form");
@@ -234,13 +264,26 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // --- PART 3: CUSTOMER DASHBOARD ---
     if (document.getElementById('customer-dashboard-page')) {
-        const auth = setupDashboardCommon();
-        if (auth) { // Only run if auth check passed
-            fetchMyBookings(auth.token);
-            // Add a listener for the "Pay Now" buttons
-            setupPayNowButtons(auth.token);
-        }
+    const auth = setupDashboardCommon();
+    if (auth) { 
+        fetchMyBookings(auth.token);
+        setupPayNowButtons(auth.token);
+        setupDetailsButton();   // ✅ ADD THIS LINE
     }
+}
+
+function setupDetailsButton() {
+    const tbody = document.getElementById('my-bookings-tbody');
+    if (!tbody) return;
+
+    tbody.addEventListener('click', (event) => {
+        if (event.target.classList.contains('details-btn')) {
+            const bookingId = event.target.dataset.id;
+            openBookingDetails(bookingId);
+        }
+    });
+}
+
 
     // --- PART 4: PROVIDER DASHBOARD ---
     if (document.getElementById('provider-dashboard-page')) {
@@ -534,14 +577,40 @@ document.addEventListener("DOMContentLoaded", () => {
                 </button>`;
             }
 
-            row.innerHTML = `
-                <td><strong>${booking.service_name}</strong></td>
-                <td>${booking.provider_name}</td>
-                <td>${bookingDate}</td>
-                <td>Rs${finalPrice}</td>
-                <td><span class="status-badge status-${booking.status}">${friendlyStatus}</span></td>
-                <td>${actionHtml}</td>
-            `;
+           // inside bookings.forEach(...)
+row.innerHTML = `
+    <td><strong>${booking.service_name}</strong></td>
+    <td>${booking.provider_name}</td>
+    <td>${bookingDate}</td>
+    <td>Rs${finalPrice}</td>
+
+    <td>
+        <span class="status-badge status-${booking.status}">
+            ${friendlyStatus}
+        </span>
+    </td>
+
+    <!-- PAY COLUMN -->
+    <td>
+        ${
+            booking.status === 'awaiting_payment'
+            ? `<button class="btn btn-primary btn-small pay-now-btn" data-id="${booking.id}">
+                    Pay Now
+               </button>`
+            : '-'
+        }
+    </td>
+
+    <!-- DETAILS COLUMN -->
+    <td>
+        <button class="btn btn-secondary btn-small details-btn" data-id="${booking.id}">
+            Details
+        </button>
+    </td>
+`;
+
+
+
 
             tbody.appendChild(row);
         });
@@ -550,6 +619,50 @@ document.addEventListener("DOMContentLoaded", () => {
         tbody.innerHTML = `<tr><td colspan="6" style="color: red;">Error: ${err.message}</td></tr>`;
     }
 }
+
+
+
+async function openBookingDetails(bookingId) {
+    const token = localStorage.getItem("token");
+
+    try {
+        const res = await fetch(`http://localhost:3000/api/bookings/${bookingId}`, {
+            headers: { "Authorization": `Bearer ${token}` }
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+            alert("Error loading booking details");
+            return;
+        }
+
+        // Build modal content
+        document.getElementById("details-body").innerHTML = `
+            <p><strong>Service:</strong> ${data.service_name}</p>
+            <p><strong>Provider:</strong> ${data.provider_name}</p>
+            <p><strong>Date & Time:</strong> ${new Date(data.booking_time).toLocaleString()}</p>
+            <p><strong>Base Price:</strong> Rs ${data.base_price}</p>
+            <p><strong>Agreed Price:</strong> Rs ${data.agreed_price ?? "Not set"}</p>
+            <p><strong>Status:</strong> ${data.status}</p>
+            <p><strong>Customer Name:</strong> ${data.customer_name}</p>
+            <p><strong>Email:</strong> ${data.customer_email}</p>
+            <p><strong>Extra Details:</strong> ${data.booking_details || "None"}</p>
+        `;
+
+        document.getElementById("detailsModal").style.display = "flex";
+        document.getElementById("download-receipt-btn").onclick = function () {
+    downloadReceipt(bookingId);
+};
+
+
+    } catch (err) {
+        console.error(err);
+        alert("Error fetching booking details!");
+    }
+}
+
+
 
 
     // --- ADMIN FUNCTION: Fetch All Users ---
@@ -1110,3 +1223,39 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
 }); // --- End of DOMContentLoaded listener ---
+function closeBookingDetails() {
+    document.getElementById("detailsModal").style.display = "none";
+}
+window.onclick = function(event) {
+    const modal = document.getElementById("detailsModal");
+    if (event.target === modal) {
+        modal.style.display = "none";
+    }
+};
+
+function downloadReceipt(bookingId) {
+    const token = localStorage.getItem("token");
+
+    fetch(`http://localhost:3000/api/payment/receipt/${bookingId}`, {
+        headers: {
+            "Authorization": `Bearer ${token}`
+        }
+    })
+    .then(res => {
+        if (!res.ok) throw new Error("Failed to download receipt");
+        return res.blob();  // PDF file
+    })
+    .then(blob => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Receipt_${bookingId}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+    })
+    .catch(err => {
+        alert("Error: " + err.message);
+    });
+}
