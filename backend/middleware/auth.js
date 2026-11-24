@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const JWT_SECRET = 'your-super-secret-key-that-no-one-knows'; // Must be the same as in server.js!
+const JWT_SECRET = process.env.JWT_SECRET;
 
 const authMiddleware = (req, res, next) => {
     // 1. Get the token from the request header

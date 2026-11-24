@@ -1,4 +1,6 @@
 
+require('dotenv').config();
+
 // --- 1) Imports ---
 const express = require('express');
 const mysql = require('mysql2');
@@ -12,16 +14,16 @@ const crypto = require('crypto');
 const auth = require('./middleware/auth'); 
 const adminAuth = require('./middleware/adminAuth');
 
-// --- 3) Configuration (env-first with safe fallbacks) ---
-const PAYUMONEY_KEY = process.env.PAYUMONEY_KEY || 'gtKFFx';
-const PAYUMONEY_SALT = process.env.PAYUMONEY_SALT || '4R38IvwiV57FwVpsgOvTXBdLE4tHUXFW';
+// --- 3) Configuration ---
+const PAYUMONEY_KEY = process.env.PAYUMONEY_KEY;
+const PAYUMONEY_SALT = process.env.PAYUMONEY_SALT;
 const PAYU_URL = process.env.PAYU_URL || 'https://test.payu.in/_payment';
 
 // For PayU redirects and serving frontend success/failure pages
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://127.0.0.1:5500/frontend'
+const FRONTEND_URL = process.env.FRONTEND_URL || 'http://127.0.0.1:5500/frontend';
 
 // JWT secret MUST match your middleware implementation
-const JWT_SECRET = process.env.JWT_SECRET || 'your-super-secret-key-that-no-one-knows';
+const JWT_SECRET = process.env.JWT_SECRET;
 
 // Booking status values used throughout
 const BOOKING_STATUS = Object.freeze({
@@ -59,9 +61,9 @@ app.use(express.static(path.join(__dirname, 'frontend')));
 const db = mysql
   .createPool({
     host: process.env.DB_HOST || 'localhost',
-    user: process.env.DB_USER || 'localservice_user',
-    password: process.env.DB_PASSWORD || 'your_strong_secure_password',
-    database: process.env.DB_NAME || 'local_service_db'
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME
   })
   .promise();
 

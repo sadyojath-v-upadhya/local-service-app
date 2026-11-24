@@ -1,5 +1,5 @@
 const jwt = require('jsonwebtoken');
-const JWT_SECRET = 'your-super-secret-key-that-no-one-knows'; // Same secret!
+const JWT_SECRET = process.env.JWT_SECRET;
 
 const adminAuth = (req, res, next) => {
     // 1. Get token
